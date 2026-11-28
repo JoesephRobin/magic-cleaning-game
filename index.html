@@ -39,7 +39,7 @@
   .noz.on{background:#ffcf3d;color:#5a3a00;text-shadow:none}
   .cross{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;border:3px solid rgba(255,255,255,.9);box-shadow:0 0 0 2px rgba(0,0,0,.25);box-sizing:border-box}
   .cross::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#fff}
-  .cross.dirty{border-color:#ffcf3d} .cross.water{border-color:#5fd8ff} .cross.lev{border-color:#c79bff} .cross.book{border-color:#ffe27a}
+  .cross.dirty{border-color:#ffcf3d} .cross.water{border-color:#5fd8ff} .cross.lev{border-color:#c79bff} .cross.book{border-color:#ffe27a} .cross.fire{border-color:#ff8a3a} .cross.flint{border-color:#c9d0d8}
   .target{position:absolute;left:50%;top:calc(50% + 24px);transform:translateX(-50%);font-size:15px;font-weight:bold;white-space:nowrap}
   .prompt{position:absolute;left:50%;bottom:104px;transform:translateX(-50%);font-size:18px;font-weight:bold;background:rgba(15,45,85,.6);padding:8px 18px;border-radius:999px;opacity:0;transition:opacity .25s;white-space:nowrap;max-width:94%;overflow:hidden;text-overflow:ellipsis}
   body.split .prompt{font-size:15px}
@@ -54,6 +54,7 @@
   #celebrate.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
   #celebrate .t{font-size:56px;font-weight:bold;color:#fff6a8;text-shadow:0 4px 0 #e07b00,0 8px 20px rgba(0,0,0,.35)}
   #celebrate .s{font-size:22px;font-weight:bold}
+  .waterPanel.fire .wfill{background:linear-gradient(90deg,#ff4d1a,#ffd24a)} .waterPanel.fire{box-shadow:0 0 14px rgba(255,90,20,.4)}
   .waterPanel.low .wfill{background:linear-gradient(90deg,#ff9f5a,#ffd36b)}
   .waterPanel.empty{animation:shakeX .3s 3;background:rgba(190,40,40,.65)}
   @keyframes shakeX{0%,100%{margin-right:0}25%{margin-right:6px}75%{margin-right:-6px}}
@@ -88,20 +89,20 @@
 <body>
 <div id="overlay"><div id="card">
   <h1>Magic <span>Cleaning</span></h1>
-  <p class="sub">Island prototype — wash the grimy beach house with your water wand!</p>
+  <p class="sub">Island prototype — wash the grimy beach house, levitate things, and maybe play with fire…</p>
   <table>
     <tr><td>Mouse</td><td>Look around</td></tr>
     <tr><td>W A S D</td><td>Move &nbsp;·&nbsp; <b>Shift</b> sprint &nbsp;·&nbsp; <b>Space</b> jump</td></tr>
-    <tr><td>Right mouse / E</td><td>Hold while aiming at the ocean to <b>draw water</b> into a floating ball</td></tr>
-    <tr><td>Left mouse</td><td>Hold to <b>spray</b> — the ball shrinks as you use it</td></tr>
+    <tr><td>Right mouse / E</td><td><b>Wash:</b> hold at the ocean to draw water into a ball. <b>Fire:</b> hold to strike a spark, then grow a fireball (anywhere — it never runs out)</td></tr>
+    <tr><td>Left mouse</td><td>Hold to <b>cast</b> — spray water, shoot a fire jet, or levitate</td></tr>
     <tr><td>Scroll / 1 2 3</td><td>Nozzle: Jet · Fan · Wide (Levitate: scroll = push / pull)</td></tr>
-    <tr><td>Q · F</td><td>Switch spell · Read / interact</td></tr>
-    <tr><td>🎮 Controller</td><td>L-stick move · R-stick look · RT cast · LT draw water · A jump · L3 sprint · LB/RB nozzle · Y spell · X interact</td></tr>
+    <tr><td>Q · F</td><td>Switch spell (Wash / Levitate / Fire) · Read a grimoire or pick up flint</td></tr>
+    <tr><td>🎮 Controller</td><td>L-stick move · R-stick look · RT cast · LT draw (water or fire) · A jump · L3 sprint · LB/RB nozzle · Y spell · X interact</td></tr>
     <tr><td>🎮 Co-op</td><td>Press <b>Start / +</b> on a second controller for split-screen (again to leave)</td></tr>
     <tr><td>Esc</td><td>Pause / free the mouse</td></tr>
   </table>
   <div class="go" id="goBtn">Click to play (or press A on a controller)</div><div class="fsBtn">⛶ Fullscreen</div>
-  <div class="tip">Your wand starts empty — turn around and suck up some sea water first!</div>
+  <div class="tip">Your water wand starts empty — turn around and suck up some sea water first. Levitate is ready from the start. Fire is in a book inside the house… and you'll need flint and steel too.</div>
 </div></div>
 
 <div id="hud">
@@ -132,8 +133,8 @@ const V3 = THREE.Vector3;
 const QS=new URLSearchParams(location.search);
 const IS_MOBILE=QS.has('mobile')||/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent)||(matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<820);
 const LOW=QS.has('low')||IS_MOBILE||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4);
-const PERF=LOW?{pr:1.1,prSplit:0.9,shadowMap:1024,shadowSize:34,palms:115,bushes:90,flowers:200,maxp:3000,oceanSeg:110,terrainSeg:110,burst:20,splash:4,jet:2,draw:3,confetti:3,soft:false}
-               :{pr:1.5,prSplit:1.2,shadowMap:2048,shadowSize:48,palms:185,bushes:170,flowers:420,maxp:7000,oceanSeg:240,terrainSeg:170,burst:40,splash:7,jet:4,draw:5,confetti:6,soft:true};
+const PERF=LOW?{pr:1.1,prSplit:0.9,shadowMap:1024,shadowSize:34,palms:115,bushes:90,flowers:200,maxp:3000,oceanSeg:110,terrainSeg:110,burst:20,splash:4,jet:2,draw:3,confetti:3,soft:false,maxFires:5,flame:2,smoke:1}
+               :{pr:1.5,prSplit:1.2,shadowMap:2048,shadowSize:48,palms:185,bushes:170,flowers:420,maxp:7000,oceanSeg:240,terrainSeg:170,burst:40,splash:7,jet:4,draw:5,confetti:6,soft:true,maxFires:12,flame:5,smoke:3};
 if(IS_MOBILE) document.body.classList.add('mobile');
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const lerp=(a,b,t)=>a+(b-a)*t;
@@ -388,8 +389,10 @@ const palmVariants=[0,1,2].map(buildPalm);
     const trunk=new THREE.InstancedMesh(palmVariants[v].trunk,trunkMat,list.length);
     const crown=new THREE.InstancedMesh(palmVariants[v].crown,crownMat,list.length);
     list.forEach((p,i)=>{ q.setFromAxisAngle(new V3(0,1,0),p.rot); sc.setScalar(p.s); ps.set(p.x,p.h,p.z); m4.compose(ps,q,sc);
-      trunk.setMatrixAt(i,m4); crown.setMatrixAt(i,m4); crown.setColorAt(i,new THREE.Color(rr(0.85,1.08),rr(0.92,1.08),rr(0.8,1.0)));
-      palmSpots.push({x:p.x,z:p.z,r:0.42*p.s}); });
+      trunk.setMatrixAt(i,m4); crown.setMatrixAt(i,m4);
+      const cc=new THREE.Color(rr(0.85,1.08),rr(0.92,1.08),rr(0.8,1.0));
+      crown.setColorAt(i,cc); trunk.setColorAt(i,new THREE.Color(1,1,1));
+      palmSpots.push({x:p.x,z:p.z,r:0.42*p.s,s:p.s,h:p.h,rot:p.rot,v,i,H:[7.2,8.6,6.4][v]*p.s,trunk,crown,heat:0,burn:0,dead:false,burning:false,stump:null,col:cc}); });
     for(const m of [trunk,crown]){ m.castShadow=true; m.receiveShadow=true; m.frustumCulled=false; scene.add(m); }
     addOutline(trunk,0.045,true);
   });
@@ -431,7 +434,7 @@ const palmVariants=[0,1,2].map(buildPalm);
 const DENS=40, CLEAN_T=0.12;
 const surfaces=[]; const houseRayTargets=[];
 const DIRT_DECL=`
-uniform sampler2D uDirt; uniform vec2 uSize; uniform float uPattern; uniform float uSeed; uniform float uShine; uniform vec3 uSecret;
+uniform sampler2D uDirt; uniform vec2 uSize; uniform float uPattern; uniform float uSeed; uniform float uShine; uniform vec3 uSecret; uniform float uBurn; uniform float uTime;
 varying vec2 vDUv; varying vec3 vDPos;
 float h3(vec3 p){ p=fract(p*0.3183099+0.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 float n3(vec3 x){ vec3 i=floor(x); vec3 f=fract(x); f=f*f*(3.0-2.0*f);
@@ -467,6 +470,10 @@ const DIRT_CODE=`
   float dd=texture2D(uDirt,vDUv).r;
   float nA=fbm3(vDPos*2.6+uSeed);
   float nB=n3(vDPos*0.55+uSeed*1.7);
+  if(uBurn>0.01){ float fl=0.5+0.5*sin(uTime*17.0+vDPos.x*4.0+vDPos.z*3.0);
+    vec3 ch=mix(vec3(0.07,0.06,0.05),vec3(0.22,0.08,0.02),fl*clamp(uBurn,0.0,1.0));
+    diffuseColor.rgb=mix(diffuseColor.rgb,ch,clamp(uBurn*0.9,0.0,0.95));
+    if(uBurn>0.3) diffuseColor.rgb+=vec3(1.0,0.28,0.04)*smoothstep(0.3,1.0,uBurn)*fl*0.35; }
   float kD=smoothstep(0.1,0.62,dd+(nA-0.5)*0.4*dd)*mix(0.72,0.97,smoothstep(0.55,0.95,dd+(nA-0.5)*0.3));
   vec3 grime=mix(vec3(0.30,0.19,0.10),vec3(0.46,0.34,0.18),nB);
   grime=mix(grime,vec3(0.25,0.30,0.12),smoothstep(0.58,0.78,n3(vDPos*1.2+uSeed+5.0))*0.65);
@@ -477,7 +484,7 @@ const DIRT_CODE=`
 `;
 function dirtMaterial(color,pattern,sizeW,sizeH,tex){
   const mat=toon(color);
-  const u={uDirt:{value:tex},uSize:{value:new THREE.Vector2(sizeW,sizeH)},uPattern:{value:pattern},uSeed:{value:rr(0,50)},uShine:{value:0},uSecret:{value:new V3(0,0,0)}};
+  const u={uDirt:{value:tex},uSize:{value:new THREE.Vector2(sizeW,sizeH)},uPattern:{value:pattern},uSeed:{value:rr(0,50)},uShine:{value:0},uSecret:{value:new V3(0,0,0)},uBurn:{value:0},uTime:timeU};
   mat.userData.u=u;
   mat.onBeforeCompile=(s)=>{ Object.assign(s.uniforms,u);
     s.vertexShader='varying vec2 vDUv; varying vec3 vDPos;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vDUv=uv; vDPos=position;');
@@ -525,7 +532,9 @@ class DirtSurface{
     if(removed>0) this.dirtyFlag=true;
     return removed;
   }
-  finish(){ this.d.fill(0); this.data.fill(0); this.dirtyW=0; this.done=true; this.tex.needsUpdate=true; this.shine=1; }
+  finish(){ this.d.fill(0); this.data.fill(0); this.dirtyW=0; this.done=true; this.tex.needsUpdate=true; this.shine=1; this.heat=0; if(this.mat&&this.mat.userData.u) this.mat.userData.u.uBurn.value=0; }
+  soot(amount=0.65){ this.done=false; this.heat=0; if(this.mat&&this.mat.userData.u) this.mat.userData.u.uBurn.value=0;
+    const d=this.d,data=this.data,wt=this.wt; for(let i=0;i<d.length;i++){ if(wt[i]<=0) continue; const old=d[i], nv=Math.max(old,amount); if(old<=CLEAN_T&&nv>CLEAN_T) this.dirtyW+=wt[i]; d[i]=nv; data[i]=nv*255|0; } this.dirtyFlag=true; }
 }
 // plane-like surface from a geometry with 0..1 uvs
 function makeDirtyPlane(name,geo,ww,wh,color,pattern,inside){
@@ -567,7 +576,7 @@ function addWindow(parent,name,x,y){
   return [x-1.07,y-0.57,x+1.07,y+0.57];
 }
 function buildWall(name,isGable,pos,rotY,windows,door,porch){
-  const grp=new THREE.Group(); grp.position.copy(pos); grp.rotation.y=rotY; house.add(grp);
+  const grp=new THREE.Group(); grp.position.copy(pos); grp.rotation.y=rotY; grp.userData.part='wall'; house.add(grp);
   const ww=isGable?W:D; const wh=isGable?WH+RISE:WH; const half=ww/2;
   const excl=[[-half-1,-1,-half+0.13,10],[half-0.13,-1,half+1,10]];
   const geo=isGable?new THREE.ShapeGeometry(gableShape(door)):new THREE.PlaneGeometry(ww,wh).translate(0,wh/2,0);
@@ -592,32 +601,32 @@ buildWall('Left wall',false,new V3(-W/2,0,0),-Math.PI/2,[[0,1.85]],false,false);
 // corner trims
 for(const [sx,sz] of [[1,1],[-1,1],[1,-1],[-1,-1]]){
   const front=sz>0; const h=front?WH-DECK_H:WH; const y0=front?DECK_H:0;
-  const p=makeDirtyBox('Corner trim',0.26,h,0.26,C_TRIM,[sx>0,sx<0,0,0,sz>0,sz<0]); p.position.set(sx*W/2,y0+h/2,sz*D/2); house.add(p);
+  const p=makeDirtyBox('Corner trim',0.26,h,0.26,C_TRIM,[sx>0,sx<0,0,0,sz>0,sz<0]); p.position.set(sx*W/2,y0+h/2,sz*D/2); p.userData.part='wall'; house.add(p);
 }
 // roof
 {
   const th=Math.atan2(RISE,D/2), L=Math.hypot(RISE,D/2)+0.7, T=0.18, RW=W+1.0;
   for(const side of [1,-1]){
-    const outer=new THREE.Group(); outer.position.set(0,WH+RISE,0); outer.rotation.y=side>0?0:Math.PI; house.add(outer);
+    const outer=new THREE.Group(); outer.position.set(0,WH+RISE,0); outer.rotation.y=side>0?0:Math.PI; outer.userData.part='roof'; house.add(outer);
     const piv=new THREE.Group(); piv.rotation.x=th; outer.add(piv);
     const slab=new THREE.Mesh(new THREE.BoxGeometry(RW,T,L),toon(0xc9473a)); slab.position.set(0,T/2,L/2); slab.castShadow=slab.receiveShadow=true; piv.add(slab); addOutline(slab,0.04);
-    houseRayTargets.push(slab);
     const pg=new THREE.PlaneGeometry(RW,L); pg.rotateX(-Math.PI/2);
     const top=makeDirtyPlane(side>0?'Front roof':'Back roof',pg,RW,L,C_ROOF,2,(x,y)=>y<L-0.34);
+    top.material.side=THREE.DoubleSide; // spray from the ground / underside
     top.position.set(0,T+0.006,L/2); piv.add(top);
   }
-  const ridge=new THREE.Mesh(new THREE.BoxGeometry(RW+0.15,0.22,0.5),toon(0xb53a30)); ridge.position.set(0,WH+RISE+0.2,0); ridge.castShadow=true; house.add(ridge); addOutline(ridge,0.035); houseRayTargets.push(ridge);
+  const ridge=new THREE.Mesh(new THREE.BoxGeometry(RW+0.15,0.22,0.5),toon(0xb53a30)); ridge.position.set(0,WH+RISE+0.2,0); ridge.castShadow=true; ridge.userData.part='roof'; house.add(ridge); addOutline(ridge,0.035); houseRayTargets.push(ridge);
 }
 // body hull outline (walls + gables); hidden while a camera is inside
 let houseHull=null;
 {
   const eg=new THREE.ExtrudeGeometry(gableShape(),{depth:D,bevelEnabled:false}); eg.translate(0,0,-D/2);
-  houseHull=new THREE.Mesh(hullGeo(eg),makeOutlineMat(0.06)); house.add(houseHull);
+  houseHull=new THREE.Mesh(hullGeo(eg),makeOutlineMat(0.06)); houseHull.userData.part='hull'; house.add(houseHull);
 }
 // porch deck + step
 {
-  const deck=makeDirtyBox('Porch deck',W+0.8,DECK_H,2.4,C_WOOD,[1,1,1,0,1,0],3); deck.position.set(0,DECK_H/2,D/2+1.2); house.add(deck);
-  const step=makeDirtyBox('Porch step',1.6,0.2,0.35,C_WOOD,[1,1,1,0,1,0],3); step.position.set(0,0.1,D/2+2.4+0.175); house.add(step);
+  const deck=makeDirtyBox('Porch deck',W+0.8,DECK_H,2.4,C_WOOD,[1,1,1,0,1,0],3); deck.position.set(0,DECK_H/2,D/2+1.2); deck.userData.part='deck'; house.add(deck);
+  const step=makeDirtyBox('Porch step',1.6,0.2,0.35,C_WOOD,[1,1,1,0,1,0],3); step.position.set(0,0.1,D/2+2.4+0.175); step.userData.part='deck'; house.add(step);
 }
 
 // ---------- INTERIOR ----------
@@ -625,7 +634,7 @@ const IW=W/2-0.12, ID=D/2-0.12, FLOOR=DECK_H; // inner half sizes and floor heig
 function canvasTex(w,h,draw,rep=[1,1]){ const c=document.createElement('canvas'); c.width=w; c.height=h; draw(c.getContext('2d'),w,h); const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(rep[0],rep[1]); return t; }
 const warm=(c,e=0.32)=>{ const col=new THREE.Color(c); return toon(c,{emissive:col.clone().multiplyScalar(e)}); };
 const warmTex=(tex,e=0.32)=>new THREE.MeshToonMaterial({map:tex,gradientMap:grad,emissive:new THREE.Color(0xffe2b8).multiplyScalar(e),emissiveMap:tex});
-const interior=new THREE.Group(); house.add(interior);
+const interior=new THREE.Group(); interior.userData.part='interior'; house.add(interior);
 const colliders=[]; // world-space AABBs {x0,x1,z0,z1,y0,y1}
 function addCollider(lx0,lx1,lz0,lz1,ly0,ly1,tag){ const c={x0:HX+lx0,x1:HX+lx1,z0:HZ+lz0,z1:HZ+lz1,y0:PAD_H+ly0,y1:PAD_H+ly1,tag,on:true}; colliders.push(c); return c; }
 {
@@ -701,6 +710,16 @@ function insideHouse(x,z){ return Math.abs(x-HX)<IW && Math.abs(z-HZ)<ID; }
 scene.updateMatrixWorld(true);
 const TOTAL_W=surfaces.reduce((a,s)=>a+s.totalW,0);
 
+const ROOF_TH=Math.atan2(RISE,D/2), ROOF_L=Math.hypot(RISE,D/2)+0.7, ROOF_RW=W+1.0, ROOF_T=0.18;
+const ROOF_SPAN=ROOF_L*Math.cos(ROOF_TH), ROOF_SLOPE=Math.tan(ROOF_TH);
+let roofGone=false, houseRuined=false, houseIntegrity=1;
+function roofY(x,z){
+  if(roofGone||houseRuined) return null;
+  const lx=x-HX, lz=z-HZ;
+  if(Math.abs(lx)>ROOF_RW*0.5-0.05 || Math.abs(lz)>ROOF_SPAN) return null;
+  return PAD_H+WH+RISE+ROOF_T - Math.abs(lz)*ROOF_SLOPE;
+}
+
 // ---------- particles ----------
 const MAXP=PERF.maxp;
 const P={pos:new Float32Array(MAXP*3),vel:new Float32Array(MAXP*3),col:new Float32Array(MAXP*3),size:new Float32Array(MAXP),alpha:new Float32Array(MAXP),kind:new Float32Array(MAXP),
@@ -754,12 +773,14 @@ function updateParticles(dt){
 
 // ---------- water tubes (draw stream + spray jets) ----------
 const tubeMat=(dir)=>new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,
-  uniforms:{uTime:timeU,uDir:{value:dir},uAlpha:{value:1},uLen:{value:5}},
+  uniforms:{uTime:timeU,uDir:{value:dir},uAlpha:{value:1},uLen:{value:5},uFire:{value:0}},
   vertexShader:`varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ vUv=uv; vec4 mv=modelViewMatrix*vec4(position,1.0); vN=normalize(normalMatrix*normal); vV=-mv.xyz; gl_Position=projectionMatrix*mv; }`,
-  fragmentShader:`uniform float uTime,uDir,uAlpha,uLen; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
-    void main(){ float fl=vUv.x*uLen - uTime*9.0*uDir; float st=sin(fl*3.0+sin(vUv.y*12.566)*1.4)*0.5+0.5; float st2=sin(fl*7.3-vUv.y*25.13)*0.5+0.5;
-      vec3 col=mix(vec3(0.36,0.80,1.0),vec3(0.92,1.0,1.0),smoothstep(0.55,0.95,st)); col=mix(col,vec3(1.0),smoothstep(0.85,1.0,st2)*0.6);
-      float fr=1.0-abs(dot(normalize(vN),normalize(vV))); float a=uAlpha*(0.42+0.55*pow(fr,1.3)+0.2*st);
+  fragmentShader:`uniform float uTime,uDir,uAlpha,uLen,uFire; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+    void main(){ float fl=vUv.x*uLen - uTime*(9.0+uFire*6.0)*uDir; float st=sin(fl*3.0+sin(vUv.y*12.566)*1.4)*0.5+0.5; float st2=sin(fl*7.3-vUv.y*25.13)*0.5+0.5;
+      vec3 colW=mix(vec3(0.36,0.80,1.0),vec3(0.92,1.0,1.0),smoothstep(0.55,0.95,st)); colW=mix(colW,vec3(1.0),smoothstep(0.85,1.0,st2)*0.6);
+      vec3 colF=mix(vec3(1.0,0.22,0.04),vec3(1.0,0.92,0.35),smoothstep(0.35,0.95,st)); colF=mix(colF,vec3(1.0,0.98,0.8),smoothstep(0.8,1.0,st2)*0.7);
+      vec3 col=mix(colW,colF,uFire);
+      float fr=1.0-abs(dot(normalize(vN),normalize(vV))); float a=uAlpha*(0.42+0.55*pow(fr,1.3)+0.2*st)*(1.0+uFire*0.25);
       a*=smoothstep(0.0,0.04,vUv.x)*smoothstep(1.0,0.9,vUv.x);
       gl_FragColor=vec4(col,clamp(a,0.0,0.95)); }`});
 class Tube{
@@ -790,21 +811,24 @@ const ballVS=`uniform float uTime,uWobble,uPush; varying vec3 vN; varying vec3 v
   void main(){ vec3 p=position; float w=sin(p.x*5.0+uTime*6.0)*sin(p.y*4.0+uTime*5.3)*sin(p.z*4.5+uTime*7.1)+0.5*sin(p.y*9.0-uTime*8.0)*sin(p.x*7.0+uTime*4.0);
     p+=normal*(w*uWobble+uPush); p.y*=1.0+0.05*sin(uTime*4.0); p.x*=1.0-0.03*sin(uTime*4.0);
     vec4 mv=modelViewMatrix*vec4(p,1.0); vN=normalize(normalMatrix*normal); vV=-mv.xyz; vP=position; gl_Position=projectionMatrix*mv; }`;
-const ballFS=`uniform float uTime; varying vec3 vN; varying vec3 vV; varying vec3 vP;
+const ballGeo=new THREE.IcosahedronGeometry(1,5);
+const ballFS=`uniform float uTime,uFire; varying vec3 vN; varying vec3 vV; varying vec3 vP;
     void main(){ vec3 N=normalize(vN), V=normalize(vV); float ndv=max(dot(N,V),0.0); float fr=pow(1.0-ndv,2.0);
-      vec3 col=mix(vec3(0.18,0.66,0.96),vec3(0.80,0.98,1.0),fr);
-      float c=sin(vP.x*8.0+uTime*3.0+sin(vP.y*6.0+uTime*2.0))*sin(vP.y*7.0-uTime*2.5+sin(vP.z*5.0+uTime));
-      col+=0.18*smoothstep(0.55,0.9,c);
+      vec3 colW=mix(vec3(0.18,0.66,0.96),vec3(0.80,0.98,1.0),fr);
+      vec3 colF=mix(vec3(0.85,0.18,0.02),vec3(1.0,0.92,0.35),fr);
+      vec3 col=mix(colW,colF,uFire);
+      float c=sin(vP.x*8.0+uTime*(3.0+uFire*6.0)+sin(vP.y*6.0+uTime*2.0))*sin(vP.y*7.0-uTime*2.5+sin(vP.z*5.0+uTime));
+      col+=mix(0.18,0.35,uFire)*smoothstep(0.55,0.9,c);
       vec3 L=normalize(vec3(-0.4,0.8,0.5)); float sp=pow(max(dot(reflect(-L,N),V),0.0),50.0); float sp2=pow(max(dot(reflect(-normalize(vec3(0.5,-0.3,0.6)),N),V),0.0),30.0);
       col+=step(0.35,sp)*0.9+step(0.5,sp2)*0.35;
-      float a=0.34+0.55*fr+step(0.35,sp)*0.6;
-      gl_FragColor=vec4(col,clamp(a,0.0,0.96)); }`;
-const ballGeo=new THREE.IcosahedronGeometry(1,5);
+      if(uFire>0.5) col+=vec3(1.0,0.4,0.05)*0.25*(0.6+0.4*sin(uTime*20.0));
+      float a=0.34+0.55*fr+step(0.35,sp)*0.6+uFire*0.15;
+      gl_FragColor=vec4(col,clamp(a,0.0,0.98)); }`;
 function makeBall(){
-  const u={uTime:timeU,uWobble:{value:0.03},uPush:{value:0}};
+  const u={uTime:timeU,uWobble:{value:0.03},uPush:{value:0},uFire:{value:0}};
   const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:u,vertexShader:ballVS,fragmentShader:ballFS});
-  const rim=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.BackSide,uniforms:{uTime:timeU,uWobble:u.uWobble,uPush:{value:0.035}},vertexShader:ballVS,
-    fragmentShader:`void main(){ gl_FragColor=vec4(0.08,0.32,0.62,0.75); }`});
+  const rim=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.BackSide,uniforms:{uTime:timeU,uWobble:u.uWobble,uPush:{value:0.035},uFire:u.uFire},vertexShader:ballVS,
+    fragmentShader:`uniform float uFire; void main(){ vec3 c=mix(vec3(0.08,0.32,0.62),vec3(0.55,0.1,0.02),uFire); gl_FragColor=vec4(c,0.75); }`});
   const g=new THREE.Group(); const r=new THREE.Mesh(ballGeo,rim); r.renderOrder=7; const m=new THREE.Mesh(ballGeo,mat); m.renderOrder=8; g.add(r,m); g.visible=false; scene.add(g);
   return {group:g,u};
 }
@@ -831,7 +855,18 @@ const wandTip=new THREE.Object3D();
   wandTip.position.y=0.56; wand.add(wandTip);
 }
 const WAND_BASE=new V3(0.29,-0.3,-0.5); const WAND_DIR=new V3(0.2,0.45,-0.87).normalize(); const _wd=new V3(), _Y=new V3(0,1,0);
+
 wand.position.copy(WAND_BASE); wand.quaternion.setFromUnitVectors(_Y,WAND_DIR); wand.scale.setScalar(0.9);
+
+// flint & steel in the off-hand (view model, shown during the spark strike)
+const flintView=new THREE.Group(); viewScene.add(flintView); flintView.visible=false;
+{
+  const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(0.028,0),toon(0x4a4e55)); rock.scale.set(1.1,0.7,0.9); flintView.add(rock); addOutline(rock,0.003);
+  const steel=new THREE.Mesh(new THREE.BoxGeometry(0.01,0.012,0.07),toon(0x9aa3ad)); steel.position.set(0.03,0.01,0.01); steel.rotation.z=0.5; flintView.add(steel); addOutline(steel,0.002);
+}
+const FLINT_BASE=new V3(-0.22,-0.22,-0.42);
+flintView.position.copy(FLINT_BASE);
+
 
 // ---------- audio (synthesised) ----------
 const audio={ctx:null};
@@ -850,7 +885,9 @@ function initAudio(){
     const ol2=ctx.createOscillator(); ol2.frequency.value=0.12; const olg=ctx.createGain(); olg.gain.value=0.035; ol2.connect(olg); olg.connect(og.gain); ol2.start();
     o.connect(ol); ol.connect(og); og.connect(master);
     const bsrc=src(), bl=ctx.createBiquadFilter(); bl.type='lowpass'; bl.frequency.value=320; const bg=ctx.createGain(); bg.gain.value=0; bsrc.connect(bl); bl.connect(bg); bg.connect(master);
-    Object.assign(audio,{hg,wg,hb,bg,master,buf});
+    const csrc=src(), cb=ctx.createBiquadFilter(); cb.type='bandpass'; cb.frequency.value=1100; cb.Q.value=0.7; const cg=ctx.createGain(); cg.gain.value=0; csrc.connect(cb); cb.connect(cg); cg.connect(master);
+    const fsrc=src(), ff=ctx.createBiquadFilter(); ff.type='highpass'; ff.frequency.value=1600; const fg=ctx.createGain(); fg.gain.value=0; fsrc.connect(ff); ff.connect(fg); fg.connect(master);
+    Object.assign(audio,{hg,wg,hb,bg,cg,fg,master,buf});
   }catch(e){ console.warn('audio off',e); }
 }
 function chime(notes,vol=0.18){ const ctx=audio.ctx; if(!ctx||!audio.master) return; let t=ctx.currentTime;
@@ -858,14 +895,13 @@ function chime(notes,vol=0.18){ const ctx=audio.ctx; if(!ctx||!audio.master) ret
       g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol*v,t+0.01); g.gain.exponentialRampToValueAtTime(0.0001,t+0.9); o.connect(g); g.connect(audio.master); o.start(t); o.stop(t+1); } t+=0.09; } }
 
 // ---------- SPELLS & GRIMOIRES (data-driven) ----------
-const SPELLS={ wash:{name:'Wash',icon:'🌊'}, levitate:{name:'Levitate',icon:'🪶'} };
-const unlockedSpells=['wash'];
-let doorOpen=false, doorAnim=0;
+const SPELLS={ wash:{name:'Wash',icon:'🌊'}, levitate:{name:'Levitate',icon:'🪶'}, fire:{name:'Fire',icon:'🔥'} };
+const unlockedSpells=['wash','levitate'];
+let doorOpen=false, doorAnim=0, hasFlint=false;
 const GRIMOIRES=[
-  { id:'levitate', title:'Grimoire of Levitation', spell:'levitate', color:0xa070ff,
-    local:new V3(2.2,FLOOR+1.42,-1.55), available:()=>doorOpen,
-    learnText:'📖 You learned LEVITATE! Hold cast on crates, barrels & rocks to lift them. Heavy things need two wizards!' },
-  // future grimoires go here, e.g. { id:'gust', spell:'gust', local:new V3(...), available:()=>... }
+  { id:'fire', title:'Grimoire of Fire', spell:'fire', color:0xff5a2a,
+    local:new V3(2.2,FLOOR+1.42,-1.55), available:()=>doorOpen||houseRuined,
+    learnText:'📖 You learned FIRE! Strike a spark with flint and steel, grow a fireball, then shoot a flame jet. It never runs out — but you need flint and steel first.' },
 ];
 function makeGlowTex(inner='rgba(255,255,255,1)',mid='rgba(200,160,255,0.75)',outer='rgba(150,90,255,0)'){ const cv=document.createElement('canvas'); cv.width=cv.height=64; const cx=cv.getContext('2d'); const gr=cx.createRadialGradient(32,32,0,32,32,32);
   gr.addColorStop(0,inner); gr.addColorStop(0.3,mid); gr.addColorStop(1,outer); cx.fillStyle=gr; cx.fillRect(0,0,64,64); return new THREE.CanvasTexture(cv); }
@@ -948,13 +984,26 @@ const crab=(()=>{ const g=new THREE.Group(); const red=toon(0xff5a3c);
   scene.add(g); return {g,pos:new V3(3.5,0,52.5),state:'idle',t:0,dir:1,found:false}; })();
 crab.pos.y=terrainH(crab.pos.x,crab.pos.z);
 
+// ---------- flint & steel (world pickup) ----------
+const FLINT_POS=new V3(9.3,0,54.6); FLINT_POS.y=Math.max(0.15,terrainH(FLINT_POS.x,FLINT_POS.z))+0.12;
+const flintWorld=(()=>{ const g=new THREE.Group(); g.position.copy(FLINT_POS); scene.add(g);
+  // a little rock cluster landmark
+  for(const [x,z,s] of [[0,0,1],[-0.45,-0.3,0.7],[0.5,-0.25,0.55],[0.15,0.4,0.45]]){
+    const r=new THREE.Mesh(new THREE.DodecahedronGeometry(0.22*s,0),toon(0x8a8e96)); r.position.set(x,0.08*s,z); r.rotation.set(rr(0,1),rr(0,6),rr(0,1)); r.castShadow=true; r.receiveShadow=true; g.add(r); addOutline(r,0.02); }
+  const flint=new THREE.Mesh(new THREE.DodecahedronGeometry(0.08,0),toon(0x2e3238)); flint.position.set(0.05,0.28,0.02); flint.scale.set(1.2,0.7,0.9); g.add(flint); addOutline(flint,0.01);
+  const steel=new THREE.Mesh(new THREE.BoxGeometry(0.03,0.025,0.16),toon(0xc5cdd6)); steel.position.set(-0.04,0.3,0.03); steel.rotation.y=0.6; steel.rotation.z=-0.3; g.add(steel); addOutline(steel,0.008);
+  const glint=new THREE.Sprite(new THREE.SpriteMaterial({map:makeGlowTex('rgba(255,255,255,1)','rgba(200,230,255,0.7)','rgba(180,200,255,0)'),blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));
+  glint.scale.setScalar(0.7); glint.position.set(0.02,0.42,0.02); g.add(glint);
+  return {group:g,glint,collected:false,world:g.position.clone()};
+})();
+
 // ======================= GAME =======================
 const DEBUG=new URLSearchParams(location.search).has('debug');
 const $=id=>document.getElementById(id);
 const overlay=$('overlay'), cleanPctEl=$('cleanPct'), cleanFill=$('cleanFill'), fpsEl=$('fps');
 fpsEl.style.display=DEBUG?'block':'none';
 const NOZZLES=[{name:'Jet',spread:0,rays:1,radius:0.2,str:12,use:1/42},{name:'Fan',spread:0.12,rays:5,radius:0.16,str:7,use:1/36},{name:'Wide',spread:0.24,rays:7,radius:0.19,str:4.5,use:1/32}];
-const RANGE=13, LEV_RANGE=14;
+const RANGE=13, LEV_RANGE=14, SURFACE_DONE=0.93, DOOR_GOAL=0.90;
 
 // ---------- extra sounds ----------
 function tone(f0,f1,dur,vol,type='sine',delay=0){ const ctx=audio.ctx; if(!ctx||!audio.master) return; const t=ctx.currentTime+delay; const o=ctx.createOscillator(); o.type=type; o.frequency.setValueAtTime(f0,t); o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dur);
@@ -966,7 +1015,9 @@ const SFX={ pop(){ tone(900,1800,0.09,0.16,'sine'); tone(1400,2600,0.12,0.08,'tr
   whoomp(){ tone(220,660,0.18,0.12,'triangle'); }, charge(){ tone(300,900,0.25,0.05,'sawtooth'); },
   sputter(){ for(let i=0;i<3;i++) tone(500-i*80,200,0.06,0.07,'square',i*0.07); },
   tick(level){ tone(660*Math.pow(1.12,Math.min(level,10)),990*Math.pow(1.12,Math.min(level,10)),0.08,0.07,'triangle'); },
-  learn(){ chime([523.25,659.25,783.99,1046.5,1318.5,1567.98],0.16); }, crab(){ for(let i=0;i<5;i++) tone(1800,1500,0.03,0.04,'square',i*0.05); } };
+  learn(){ chime([523.25,659.25,783.99,1046.5,1318.5,1567.98],0.16); }, crab(){ for(let i=0;i<5;i++) tone(1800,1500,0.03,0.04,'square',i*0.05); },
+  spark(){ tone(2400,1400,0.05,0.12,'square'); tone(3200,800,0.09,0.1,'sawtooth',0.02); noiseHit(0.14,0.28,4500); },
+  ignite(){ tone(180,90,0.28,0.12,'sawtooth'); noiseHit(0.22,0.22,900); } };
 function rumble(p,strong,weak,ms){ if(p.padIndex==null) return; const gp=(navigator.getGamepads?navigator.getGamepads():[])[p.padIndex]; const a=gp&&gp.vibrationActuator; if(a&&a.playEffect) a.playEffect('dual-rumble',{duration:ms,strongMagnitude:strong,weakMagnitude:weak}).catch(()=>{}); }
 let hitstop=0;
 
@@ -989,10 +1040,10 @@ function makePlayer(i){
   const b=makeBall();
   const p={i,cam,hud,el:{cross:q('.cross'),target:q('.target'),wpct:q('.wpct'),wfill:q('.wfill'),spell:q('.spell'),noz:[...hud.querySelectorAll('.noz')],nozBox:q('.nozzles'),hint:q('.spellHint'),prompt:q('.prompt'),pl:q('.pl'),water:q('.waterPanel')},
     avatar,ball:b.group,ballU:b.u,drawTube:new Tube(tubeMat(-1),36,12),jetTubes:[0,1,2,3,4,5,6].map(()=>new Tube(tubeMat(1),24,8)),
-    pos:new V3(5+i*1.6,0,49),vel:new V3(),yaw:0,pitch:-0.02,grounded:true,bob:0,water:0,nozzle:0,spell:'wash',ballPos:new V3(),ballR:0,ballInit:false,
+    pos:new V3(5+i*1.6,0,49),vel:new V3(),yaw:0,pitch:-0.02,grounded:true,bob:0,water:0,fire:0,nozzle:0,spell:'wash',ballPos:new V3(),ballR:0,ballInit:false,
     drawing:false,shooting:false,recoil:0,drawLean:0,shake:0,sprayHits:[],tip:new V3(),wandPos:new V3(),wandQuat:new THREE.Quaternion(),
     lev:{prop:null,dist:4,charge:0,cand:null},padIndex:null,padStyle:'x',active:i===0,promptT:0,dbg:{draw:false,shoot:false},
-    hint:0,hintLev:false,hintSprite:null,streak:0,streakT:0,streakLevel:0,outT:0};
+    hint:0,hintLev:false,hintSprite:null,streak:0,streakT:0,streakLevel:0,outT:0,sparkT:0,sparking:false,sparked:false,onRoof:false};
   p.el.pl.textContent='P'+(i+1); p.el.pl.style.background=i===0?'#4f6fe0':'#ff8a3d'; if(i===1){ p.el.pl.style.left='auto'; p.el.pl.style.right='16px'; }
   p.drawCurve=drawCurves[i];
   // hint arrow (only this player sees it)
@@ -1103,7 +1154,10 @@ function gatherInput(p,pads,dt){
 // ---------- movement & collision ----------
 const _f=new V3(), _r=new V3(), _mv=new V3();
 function blockedAt(nx,nz,y,R){
-  for(const c of colliders){ if(!c.on) continue; if(y+1.7<c.y0||y>c.y1-0.05) continue;
+  const ry=roofY(nx,nz), onRoof=ry!=null && y>ry-0.55;
+  for(const c of colliders){ if(!c.on) continue;
+    if(onRoof && (c.tag.startsWith('wall')||c.tag==='lintel'||c.tag==='door')) continue;
+    if(y+1.7<c.y0||y>c.y1-0.05) continue;
     const qx=clamp(nx,c.x0,c.x1), qz=clamp(nz,c.z0,c.z1); if((nx-qx)**2+(nz-qz)**2<R*R) return true; }
   return false;
 }
@@ -1116,7 +1170,7 @@ function movePlayer(p,inp,dt){
   const k=1-Math.exp(-(p.grounded?12:3)*dt); p.vel.x=lerp(p.vel.x,mv.x,k); p.vel.z=lerp(p.vel.z,mv.z,k);
   const R=0.3;
   const tryAxis=(dx,dz)=>{ if(dx===0&&dz===0) return; const nx=p.pos.x+dx, nz=p.pos.z+dz;
-    const ng=groundAt(nx,nz); if(ng-p.pos.y>0.45) return false;
+    const ng=groundAt(nx,nz); const ryg=roofY(nx,nz); const standN=(p.onRoof&&ryg!=null)?Math.max(ng,ryg):ng; if(standN-p.pos.y>0.45) return false;
     if(terrainH(nx,nz)<-1.15){ showPrompt(p,'🌊 Too deep!',0.8); return false; }
     if(blockedAt(nx,nz,p.pos.y,R)) return false;
     for(const s of palmSpots){ const ddx=nx-s.x, ddz=nz-s.z; const d2=ddx*ddx+ddz*ddz; if(d2<(s.r+R)**2 && (p.pos.x-s.x)**2+(p.pos.z-s.z)**2>=d2) return false; }
@@ -1124,11 +1178,22 @@ function movePlayer(p,inp,dt){
       if(d2<rr2 && pr.pos.y-pr.r<p.pos.y+1.6 && pr.pos.y+pr.r>p.pos.y+0.25 && (p.pos.x-pr.pos.x)**2+(p.pos.z-pr.pos.z)**2>=d2){ if(!pr.heavy){ pr.vel.x+=dx/dt*0.35; pr.vel.z+=dz/dt*0.35; } return false; } }
     p.pos.x=nx; p.pos.z=nz; return true; };
   tryAxis(p.vel.x*dt,0); tryAxis(0,p.vel.z*dt);
-  if(inp.jump && p.grounded){ p.vel.y=5.4; p.grounded=false; }
+  if(inp.jump && p.grounded){
+    const lx=p.pos.x-HX, lz=p.pos.z-HZ;
+    const inz=HZ+Math.sign(lz||1)*Math.min(Math.abs(lz),ROOF_SPAN-0.12);
+    const inx=HX+clamp(lx,-ROOF_RW*0.5+0.2,ROOF_RW*0.5-0.2);
+    const ry=roofY(inx,inz);
+    if(!insideHouse(p.pos.x,p.pos.z) && ry!=null && ry-p.pos.y>0.55 && ry-p.pos.y<2.85){
+      p.pos.x=lerp(p.pos.x,inx,0.35); p.pos.z=lerp(p.pos.z,inz,0.35);
+      p.vel.y=Math.sqrt(2*15*(ry-p.pos.y+0.2)); p.grounded=false; showPrompt(p,'⬆️ Up on the roof!',0.8);
+    } else { p.vel.y=5.4; p.grounded=false; }
+  }
   p.vel.y-=15*dt; p.pos.y+=p.vel.y*dt;
-  if(insideHouse(p.pos.x,p.pos.z) && p.pos.y>PAD_H+WH-1.85){ p.pos.y=PAD_H+WH-1.85; p.vel.y=Math.min(p.vel.y,0); }
-  const g=groundAt(p.pos.x,p.pos.z);
-  if(p.pos.y<=g || (p.grounded && p.pos.y-g<0.35 && p.vel.y<=0)){ p.pos.y=g; p.vel.y=0; p.grounded=true; } else p.grounded=false;
+  if(!houseRuined && insideHouse(p.pos.x,p.pos.z) && p.pos.y>PAD_H+WH-1.85){ p.pos.y=PAD_H+WH-1.85; p.vel.y=Math.min(p.vel.y,0); }
+  const g=groundAt(p.pos.x,p.pos.z); const ryNow=roofY(p.pos.x,p.pos.z);
+  let stand=g; if(ryNow!=null && p.vel.y<=2 && (p.onRoof||p.pos.y+0.25>=ryNow)) stand=Math.max(stand,ryNow);
+  if(p.pos.y<=stand || (p.grounded && p.pos.y-stand<0.35 && p.vel.y<=0)){ p.pos.y=stand; p.vel.y=0; p.grounded=true; } else p.grounded=false;
+  p.onRoof=ryNow!=null && p.grounded && Math.abs(p.pos.y-ryNow)<0.45;
   const hs=Math.hypot(p.vel.x,p.vel.z); if(p.grounded) p.bob+=hs*dt*1.9;
   return hs;
 }
@@ -1141,7 +1206,8 @@ function marchGround(o,d,maxD){ let prev=0; const st=0.25;
       const p=new V3(o.x+d.x*b,o.y+d.y*b,o.z+d.z*b); return {dist:b,point:p,water:terrainH(p.x,p.z)<-0.12}; }
     prev=t; }
   return null; }
-function castHouse(o,d,maxD){ raycaster.set(o,d); raycaster.far=maxD; const h=raycaster.intersectObjects(houseRayTargets,false); return h.length?h[0]:null; }
+function isShown(o){ while(o){ if(o.visible===false) return false; o=o.parent; } return true; }
+function castHouse(o,d,maxD){ raycaster.set(o,d); raycaster.far=maxD; const h=raycaster.intersectObjects(houseRayTargets,false); for(const x of h) if(isShown(x.object)) return x; return null; }
 function pickProp(o,d,maxD){ let best=null, bt=maxD; for(const pr of props){ const oc=_t.copy(pr.pos).sub(o); const tc=oc.dot(d); if(tc<0) continue; const d2=oc.lengthSq()-tc*tc; const rr2=(pr.r*1.15)**2; if(d2>rr2) continue; const t=tc-Math.sqrt(rr2-d2); if(t<bt){ bt=t; best=pr; } } return best?{prop:best,dist:bt}:null; }
 
 // ---------- progress / celebration ----------
@@ -1186,17 +1252,34 @@ function updatePlayer(p,inp,dt){
   // water ball
   tmp.copy(BALL_OFF); if(split) tmp.x*=0.75; const bt=tmp.applyMatrix4(cam.matrixWorld);
   if(!p.ballInit){ p.ballPos.copy(bt); p.ballInit=true; } p.ballPos.lerp(bt,1-Math.exp(-dt*18));
-  const targetR=p.water>0.001?0.04+0.15*Math.cbrt(p.water):0; p.ballR=lerp(p.ballR,targetR,1-Math.exp(-dt*10));
+  const charge=p.spell==='fire'?p.fire:p.water;
+  const targetR=charge>0.001||p.sparking?0.04+0.15*Math.cbrt(Math.max(charge,p.sparking?0.08:0)):0; p.ballR=lerp(p.ballR,targetR,1-Math.exp(-dt*10));
   p.ball.visible=p.ballR>0.01; p.ball.position.copy(p.ballPos); p.ball.scale.setScalar(Math.max(p.ballR,0.001));
+  if(p.ballU.uFire) p.ballU.uFire.value=p.spell==='fire'?1:0;
   // wand pose & tip
   p.drawLean=lerp(p.drawLean,p.drawing?1:0,1-Math.exp(-dt*8));
   p.wandPos.set(WAND_BASE.x+bobX*0.5-p.drawLean*0.05,WAND_BASE.y+bobY*0.5+p.drawLean*0.04-p.lev.charge*0.03,WAND_BASE.z+p.recoil*(0.025+0.008*Math.sin(timeU.value*60)));
   _wd.copy(WAND_DIR); _wd.y+=p.drawLean*0.25-p.recoil*0.06+(p.lev.prop?0.12:0); _wd.x-=p.drawLean*0.08; p.wandQuat.setFromUnitVectors(_Y,_wd.normalize());
   poseWand(p); wand.updateMatrixWorld(); wandTip.getWorldPosition(p.tip); p.tip.applyMatrix4(cam.matrixWorld);
 
-  // ---- draw water ----
-  const dc=p.drawCurve; p.drawing=false; dc.active=false;
-  if(inp.draw && !p.lev.prop){
+  // ---- draw water or fire ----
+  const dc=p.drawCurve; p.drawing=false; dc.active=false; p.sparking=false;
+  if(inp.draw && !p.lev.prop && p.spell==='fire'){
+    if(!unlockedSpells.includes('fire')){ showPrompt(p,'🔒 Find the Fire grimoire inside the house',0.35); p.sparkT=0; p.sparked=false; }
+    else if(!hasFlint){ showPrompt(p,'⚡ You need a spark — find flint and steel',0.35); p.sparkT=0; p.sparked=false; }
+    else if(p.fire<0.06 && !p.sparked){
+      p.sparking=true; p.sparkT+=dt;
+      // anticipation: off-hand raises, then strike
+      if(p.sparkT>=0.18 && p.sparkT-dt<0.18){ SFX.spark(); rumble(p,0.15,0.4,80);
+        for(let i=0;i<14;i++) spawn(p.tip.x+rr(-0.04,0.04),p.tip.y+rr(-0.04,0.04),p.tip.z+rr(-0.04,0.04),rr(-1.5,1.5),rr(-0.5,2.2),rr(-1.5,1.5),rr(0.03,0.08),rr(0.12,0.3),1,rr(0.6,0.95),0.15,2,-0.2,1); }
+      if(p.sparkT>=0.32){ p.sparked=true; p.fire=Math.max(p.fire,0.12); p.drawing=true; }
+    } else {
+      p.drawing=true; p.fire=Math.min(1,p.fire+dt*0.55);
+      for(let i=0;i<PERF.draw;i++) spawn(p.tip.x,p.tip.y,p.tip.z,(p.ballPos.x-p.tip.x)*2+rr(-0.4,0.4),(p.ballPos.y-p.tip.y)*2+rr(0.2,1.2),(p.ballPos.z-p.tip.z)*2+rr(-0.4,0.4),rr(0.04,0.09),rr(0.2,0.4),1,rr(0.45,0.85),0.08,0,-0.4,1);
+      if(p.fire>=1 && rand()<0.05) showPrompt(p,'🔥 Fireball ready — it never runs out',0.8);
+    }
+  } else { p.sparkT=0; if(!inp.draw) p.sparked=false; }
+  if(inp.draw && !p.lev.prop && p.spell!=='fire'){
     const g=marchGround(cam.position,camDir,22);
     if(g && g.water){
       if(p.water<1){ p.drawing=true; p.water=Math.min(1,p.water+dt*0.34);
@@ -1225,8 +1308,18 @@ function updatePlayer(p,inp,dt){
     else { const g=marchGround(cam.position,camDir,22); if(g&&g.water) crossCls='water'; }
     if(p.shooting) spray(p,noz,dt); else { p.recoil=Math.max(0,p.recoil-dt*6); p.sprayHits.length=0; }
   } else if(p.spell==='levitate') levitate(p,inp,dt,o=>{crossCls=o.c; targetTxt=o.t;});
-  // grimoire proximity
+  else if(p.spell==='fire'){
+    const want=inp.cast&&!p.drawing&&!p.sparking;
+    const aim=castHouse(cam.position,camDir,30);
+    if(aim&&aim.object.userData.surf){ const s=aim.object.userData.surf; const far=aim.distance>RANGE; const lit=(s.heat||0)>0.15||fires.some(f=>f.kind==='surf'&&f.surf===s); targetTxt=far?'⟶ too far':(lit?'🔥 '+s.name:s.name); crossCls=far?'far':'fire'; }
+    if(!unlockedSpells.includes('fire')){ if(want) showPrompt(p,'🔒 Find the Fire grimoire inside the house',0.3); }
+    else if(!hasFlint){ if(want) showPrompt(p,'⚡ You need a spark — find flint and steel',0.3); }
+    else if(want){ if(p.fire>0.05){ p.shooting=true; spray(p,NOZZLES[p.nozzle],dt,'fire'); } else showPrompt(p,'🔥 Hold '+btnLabel(p,'draw')+' to strike a spark and grow a fireball',0.3); }
+    else if(!p.shooting) p.recoil=Math.max(0,p.recoil-dt*6);
+  }
+  // grimoire / flint proximity
   for(const g of GRIMOIRES){ if(g.collected||!g.available()) continue; const d=g.world.distanceTo(cam.position); if(d<2.6){ crossCls='book'; targetTxt='📖 '+g.title; showPrompt(p,'📖 Press '+btnLabel(p,'interact')+' to read the '+g.title,0.2); } }
+  if(!flintWorld.collected && cam.position.distanceTo(flintWorld.world)<2.8){ crossCls='flint'; targetTxt='⚡ Flint and steel'; showPrompt(p,'⚡ Press '+btnLabel(p,'interact')+' to pick up the flint and steel',0.2); }
   if(p.el.cross.className!=='cross '+crossCls) p.el.cross.className='cross '+crossCls;
   if(p.el.target.textContent!==targetTxt) p.el.target.textContent=targetTxt;
   p.ballU.uWobble.value=lerp(p.ballU.uWobble.value,p.drawing?0.07:p.shooting?0.05:0.025,1-Math.exp(-dt*6));
@@ -1235,47 +1328,250 @@ function updatePlayer(p,inp,dt){
   updateHints(p);
   p.promptT-=dt; if(p.promptT<=0) p.el.prompt.style.opacity=0;
 }
-function poseWand(p){ wand.position.copy(p.wandPos); wand.quaternion.copy(p.wandQuat); const gl=wand.userData.glow; const act=(p.drawing||p.shooting||p.lev.prop)?1:0;
-  gl.scale.setScalar(0.1+0.03*Math.sin(timeU.value*6)+act*0.045*(0.8+0.2*Math.sin(timeU.value*30))+p.lev.charge*0.12); gl.material.color.set(p.spell==='levitate'?0xd6b8ff:0xffffff); }
+function poseWand(p){ wand.position.copy(p.wandPos); wand.quaternion.copy(p.wandQuat); const gl=wand.userData.glow; const act=(p.drawing||p.shooting||p.lev.prop||p.sparking)?1:0;
+  gl.scale.setScalar(0.1+0.03*Math.sin(timeU.value*6)+act*0.045*(0.8+0.2*Math.sin(timeU.value*30))+p.lev.charge*0.12+(p.spell==='fire'?0.04:0));
+  gl.material.color.set(p.spell==='fire'?0xff8a33:p.spell==='levitate'?0xd6b8ff:0xffffff);
+  if(typeof flintView!=='undefined'){ if(p.sparking){ flintView.visible=true; const k=Math.min(1,p.sparkT/0.2); flintView.position.set(FLINT_BASE.x+k*0.2,FLINT_BASE.y+k*0.18+Math.sin(p.sparkT*30)*0.01,FLINT_BASE.z-k*0.06); flintView.rotation.set(k*0.9,0.25,-k*0.7); }
+    else flintView.visible=false; } }
 
-function spray(p,noz,dt){
-  const cam=p.cam; p.water=Math.max(0,p.water-noz.use*dt); p.recoil=Math.min(1,p.recoil+dt*10);
+
+// ---------- fire, palms, house ruin + snapshot (for a future reverse-time spell) ----------
+const fires=[]; // {kind:'surf'|'palm', surf, palm, uv, pos, heat, age}
+let houseSnap=null, houseSnapLocked=false, ruinGroup=null, firstHouseFire=false, firstPalmFire=false, firstStump=false;
+const _pm=new THREE.Matrix4(), _pq=new THREE.Quaternion(), _ps=new V3(), _pp=new V3(), _py=new V3(0,1,0);
+const CHAR=new THREE.Color(0x1a120c), EMBER=new THREE.Color(0xff6a1a);
+
+function snapshotHouse(){
+  houseSnap={
+    integrity:houseIntegrity, ruined:houseRuined, roofGone,
+    doorOpen, doorAnim, doorRot:doorPivot?doorPivot.rotation.y:0, doorCol:doorCollider.on,
+    surfaces:surfaces.map(s=>({d:Float32Array.from(s.d), data:Uint8Array.from(s.data), dirtyW:s.dirtyW, done:s.done, shine:s.shine, heat:s.heat||0, uBurn:s.mat&&s.mat.userData.u?s.mat.userData.u.uBurn.value:0})),
+    colliders:colliders.map(c=>({on:c.on,y0:c.y0,y1:c.y1})),
+    meshes:[],
+    books:GRIMOIRES.map(g=>({pos:g.group.position.clone(), vis:g.group.visible, scale:g.group.scale.clone(), world:g.world.clone(), fly:g.fly||0})),
+    ruinVis:!!(ruinGroup&&ruinGroup.visible)
+  };
+  house.traverse(o=>{ houseSnap.meshes.push({o, vis:o.visible, pos:o.position.clone(), quat:o.quaternion.clone(), sc:o.scale.clone()}); });
+  return houseSnap;
+}
+function resetHouse(){
+  if(!houseSnap) return;
+  douseAll(true);
+  houseIntegrity=houseSnap.integrity; houseRuined=houseSnap.ruined; roofGone=houseSnap.roofGone;
+  doorOpen=houseSnap.doorOpen; doorAnim=houseSnap.doorAnim;
+  if(doorPivot){ doorPivot.rotation.y=houseSnap.doorRot; doorPivot.updateMatrixWorld(true); }
+  doorCollider.on=houseSnap.doorCol;
+  houseSnap.surfaces.forEach((sv,i)=>{ const s=surfaces[i]; s.d.set(sv.d); s.data.set(sv.data); s.dirtyW=sv.dirtyW; s.done=sv.done; s.shine=sv.shine; s.heat=sv.heat; s.dirtyFlag=true; s.tex.needsUpdate=true;
+    if(s.mat&&s.mat.userData.u) s.mat.userData.u.uBurn.value=sv.uBurn; });
+  houseSnap.colliders.forEach((cv,i)=>{ const c=colliders[i]; c.on=cv.on; c.y0=cv.y0; c.y1=cv.y1; });
+  for(const m of houseSnap.meshes){ m.o.visible=m.vis; m.o.position.copy(m.pos); m.o.quaternion.copy(m.quat); m.o.scale.copy(m.sc); }
+  if(ruinGroup) ruinGroup.visible=houseSnap.ruinVis;
+  // keep collected spells / flint / learned fire — only restore the book's pose if it was not collected
+  houseSnap.books.forEach((b,i)=>{ const g=GRIMOIRES[i]; if(g.collected) return; g.group.visible=b.vis; g.group.position.copy(b.pos); g.group.scale.copy(b.scale||new V3(1,1,1)); g.world.copy(b.world); g.fly=b.fly; });
+  house.updateMatrixWorld(true);
+}
+
+function ensureRuin(){
+  if(ruinGroup) return ruinGroup;
+  ruinGroup=new THREE.Group(); ruinGroup.position.set(HX,PAD_H,HZ); ruinGroup.visible=false; scene.add(ruinGroup);
+  const ash=toon(0x2a241c,{emissive:0x080705}), coal=toon(0x1a1612,{emissive:0x050403}), stub=toon(0x3a2a20,{emissive:0x110804});
+  const floor=new THREE.Mesh(new THREE.BoxGeometry(W+0.6,0.18,D+0.6),ash); floor.position.set(0,DECK_H*0.5,0.3); floor.receiveShadow=floor.castShadow=true; ruinGroup.add(floor); addOutline(floor,0.02);
+  for(const [x,z,sx,sy,sz,ry] of [[-3.2,-2.0,1.6,0.45,1.1,0.3],[3.1,-1.6,1.4,0.55,1.2,-0.4],[-2.6,2.4,1.8,0.4,0.9,0.5],[2.8,2.2,1.3,0.5,1.0,-0.2],[0.2,-2.4,1.1,0.35,1.4,0.8],[-0.6,2.6,0.9,0.6,0.8,-0.6],[3.6,0.2,0.8,0.7,0.7,0.2],[-3.5,0.4,0.9,0.5,0.8,-0.3]]){
+    const b=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),coal); b.position.set(x,sy*0.5,z); b.rotation.y=ry; b.castShadow=true; b.receiveShadow=true; ruinGroup.add(b); addOutline(b,0.02); }
+  for(const [x,z,w,h] of [[-W/2+0.15,0,0.28,0.55],[W/2-0.15,0,0.28,0.55],[0,-D/2+0.15,2.2,0.45],[2.4,D/2-0.15,1.6,0.4],[-2.4,D/2-0.15,1.4,0.4]]){
+    const t=new THREE.Mesh(new THREE.BoxGeometry(w,h,0.28),stub); t.position.set(x,h*0.5,z); t.castShadow=true; ruinGroup.add(t); addOutline(t,0.015); }
+  return ruinGroup;
+}
+
+function hideHousePart(part){
+  house.traverse(o=>{ if(o.userData && o.userData.part===part) o.visible=false; });
+  if(part==='roof'){ roofGone=true; for(const s of surfaces) if(/roof/i.test(s.name)){ s.heat=0; s.done=true; if(s.mat&&s.mat.userData.u) s.mat.userData.u.uBurn.value=0; } }
+}
+function collapseRoof(){
+  if(roofGone||houseRuined) return;
+  hideHousePart('roof');
+  const c=new V3(HX,PAD_H+WH+RISE*0.4,HZ); burst(c,PERF.burst*2,2.2,[1,0.4,0.08]); SFX.thud(1); SFX.ignite();
+  toast('🔥 The roof caves in!');
+  for(const p of activePlayers()){ if(p.onRoof){ p.onRoof=false; p.grounded=false; p.vel.y=Math.min(p.vel.y,0); p.shake=Math.max(p.shake,0.8); rumble(p,0.6,0.8,250); } }
+}
+function ruinHouse(){
+  if(houseRuined) return;
+  houseRuined=true; roofGone=true; houseIntegrity=0;
+  hideHousePart('roof'); hideHousePart('wall'); hideHousePart('interior'); hideHousePart('hull');
+  for(const ch of house.children){ if(ch.userData.part!=='deck') ch.visible=false; }
+  if(houseHull) houseHull.visible=false;
+  if(doorPivot) doorPivot.visible=false;
+  doorCollider.on=false; doorOpen=true; doorAnim=1;
+  for(const c of colliders){ if(c.tag.startsWith('wall')||c.tag==='lintel'||c.tag==='door'||c.tag==='table'||c.tag==='bed'||c.tag==='shelf'||c.tag==='plant') c.on=false; }
+  // drop lingering house fires (structure is gone)
+  for(let i=fires.length-1;i>=0;i--) if(fires[i].kind==='surf'){ fires.splice(i,1); }
+  for(const s of surfaces){ s.heat=0; if(s.mat&&s.mat.userData.u) s.mat.userData.u.uBurn.value=0; }
+  const g=ensureRuin(); g.visible=true;
+  const c=new V3(HX,PAD_H+1.5,HZ); burst(c,PERF.burst*3,3.2,[1,0.35,0.05]); SFX.thud(1.2); SFX.ignite(); chime([196,147,110],0.14);
+  toast('🏚️ The beach house burned down!');
+  // book survives in the ashes if not yet collected
+  for(const grm of GRIMOIRES){ if(grm.collected) continue; grm.group.visible=true; grm.group.scale.setScalar(1);
+    grm.world.set(HX+0.4, PAD_H+DECK_H+0.85, HZ-0.2); grm.group.position.copy(grm.world); }
+  for(const p of activePlayers()){ p.onRoof=false; p.shake=Math.max(p.shake,1); rumble(p,0.8,1,320); showPrompt(p,'🏚️ The house is in ruins — but you can still walk through the ashes',4); }
+}
+
+function igniteSurf(s,uv,point,amt=0.5){
+  if(!s||houseRuined||s.mesh&&s.mesh.visible===false) return;
+  if(!houseSnapLocked){ snapshotHouse(); houseSnapLocked=true; }
+  if(!firstHouseFire){ firstHouseFire=true; toast('🔥 The house caught fire!'); SFX.ignite(); }
+  s.heat=Math.max(s.heat||0,0);
+  let f=fires.find(q=>q.kind==='surf'&&q.surf===s && (!uv || (q.uv&&q.uv.distanceTo(uv)<0.28)));
+  if(f){ f.heat=Math.min(1,f.heat+amt); return f; }
+  if(fires.length>=PERF.maxFires){ const near=fires.find(q=>q.kind==='surf'&&q.surf===s)||fires[0]; if(near) near.heat=Math.min(1,near.heat+amt*0.6); return near; }
+  f={kind:'surf',surf:s,uv:uv?uv.clone():new THREE.Vector2(0.5,0.5),pos:point?point.clone():surfaceCenter(s),heat:Math.min(1,Math.max(0.35,amt)),age:0};
+  fires.push(f); return f;
+}
+function ignitePalm(pal,amt=0.5){
+  if(!pal||pal.dead) return;
+  pal.heat=Math.min(1,(pal.heat||0)+amt);
+  if(pal.heat<0.18) return;
+  let f=fires.find(q=>q.kind==='palm'&&q.palm===pal);
+  if(f){ f.heat=Math.min(1,f.heat+amt); return f; }
+  if(fires.length>=PERF.maxFires){ if(fires[0]) fires[0].heat=Math.min(1,fires[0].heat+amt*0.5); return; }
+  f={kind:'palm',palm:pal,pos:new V3(pal.x,pal.h+pal.H*0.45,pal.z),heat:Math.min(1,Math.max(0.35,pal.heat)),age:0};
+  fires.push(f); pal.burning=true;
+  if(!firstPalmFire){ firstPalmFire=true; toast('🔥 A palm tree is on fire!'); SFX.ignite(); }
+  return f;
+}
+function tintPalm(pal,burn){
+  if(!pal.crown||!pal.crown.instanceColor) return;
+  const c=pal.col.clone().lerp(CHAR,Math.min(1,burn));
+  if(pal.burning&&!pal.dead) c.lerp(EMBER,0.22);
+  pal.crown.setColorAt(pal.i,c);
+  pal.trunk.setColorAt(pal.i,new THREE.Color(1,1,1).lerp(CHAR,Math.min(1,burn*0.85)));
+  pal.crown.instanceColor.needsUpdate=true; pal.trunk.instanceColor.needsUpdate=true;
+}
+function palmToStump(pal){
+  if(pal.dead) return; pal.dead=true; pal.burning=false; pal.heat=0;
+  _pq.setFromAxisAngle(_py,pal.rot); _ps.set(0,0,0); _pp.set(pal.x,pal.h,pal.z); _pm.compose(_pp,_pq,_ps);
+  pal.trunk.setMatrixAt(pal.i,_pm); pal.crown.setMatrixAt(pal.i,_pm);
+  pal.trunk.instanceMatrix.needsUpdate=true; pal.crown.instanceMatrix.needsUpdate=true;
+  const st=new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.34,0.7,10),toon(0x1c1612,{emissive:0x080503}));
+  st.position.set(pal.x,pal.h+0.32,pal.z); st.scale.setScalar(pal.s); st.castShadow=true; st.receiveShadow=true; scene.add(st); addOutline(st,0.03);
+  const cap=new THREE.Mesh(new THREE.CircleGeometry(0.26,10),toon(0x2a2218)); cap.rotation.x=-Math.PI/2; cap.position.set(pal.x,pal.h+0.67*pal.s,pal.z); cap.scale.setScalar(pal.s); scene.add(cap);
+  pal.stump=st; pal.r*=0.8;
+  if(!firstStump){ firstStump=true; toast('🌴 A palm burned down to a charred stump!'); }
+  SFX.thud(0.7);
+}
+function extinguish(f,silent){
+  const i=fires.indexOf(f); if(i>=0) fires.splice(i,1);
+  if(f.kind==='surf'){
+    const still=fires.some(q=>q.kind==='surf'&&q.surf===f.surf);
+    if(!still && f.surf && !houseRuined){ f.surf.soot(0.55+0.25*(f.age>3?1:0)); f.surf.heat=0; }
+  } else if(f.kind==='palm'){
+    const pal=f.palm; const still=fires.some(q=>q.kind==='palm'&&q.palm===pal);
+    if(!still && pal && !pal.dead){ pal.burning=false; pal.heat=0; tintPalm(pal,pal.burn||0); }
+  }
+}
+function douseAt(point,radius,amt){
+  if(!point) return 0; let n=0;
+  for(let i=fires.length-1;i>=0;i--){ const f=fires[i]; if(f.pos.distanceTo(point)<=radius){ f.heat-=amt; n++; if(f.heat<=0) extinguish(f); } }
+  for(const pal of palmSpots){ if(!pal.burning||pal.dead) continue; const d=Math.hypot(pal.x-point.x, pal.z-point.z); if(d<radius+0.9) pal.heat=Math.max(0,pal.heat-amt); }
+  return n;
+}
+function douseAll(silent){ while(fires.length) extinguish(fires[0],silent); }
+
+function updateFires(dt){
+  for(let i=fires.length-1;i>=0;i--){
+    const f=fires[i]; f.age+=dt; f.heat=Math.min(1,f.heat+dt*0.07);
+    if(f.kind==='surf'){
+      if(houseRuined){ fires.splice(i,1); continue; }
+      f.surf.heat=Math.max(f.surf.heat||0,f.heat);
+      if(f.surf.mat&&f.surf.mat.userData.u) f.surf.mat.userData.u.uBurn.value=Math.max(f.surf.mat.userData.u.uBurn.value,0.3+0.7*f.heat);
+    } else {
+      const pal=f.palm; pal.heat=Math.max(pal.heat,f.heat); pal.burn=Math.min(1,(pal.burn||0)+dt*0.14); f.pos.set(pal.x,pal.h+pal.H*0.4,pal.z); tintPalm(pal,pal.burn);
+      if(pal.burn>=1 && f.age>4.5){ fires.splice(i,1); palmToStump(pal); continue; }
+    }
+    const nF=PERF.flame, nS=PERF.smoke;
+    for(let k=0;k<nF;k++){ const ox=rr(-0.45,0.45)*(f.kind==='palm'?1.3:0.9), h=f.kind==='palm'?rr(0,f.palm.H*0.85):rr(0,0.7);
+      spawn(f.pos.x+ox,f.pos.y+h,f.pos.z+rr(-0.45,0.45),rr(-0.3,0.3),rr(1.2,3.4),rr(-0.3,0.3),rr(0.12,0.3),rr(0.35,0.7),1,rr(0.35,0.85),0.05,0,-0.45,1.2); }
+    for(let k=0;k<nS;k++) spawn(f.pos.x+rr(-0.3,0.3),f.pos.y+0.55,f.pos.z+rr(-0.3,0.3),rr(-0.2,0.2),rr(0.6,1.6),rr(-0.2,0.2),rr(0.5,1.15),rr(0.8,1.7),0.25,0.22,0.2,1,-0.15,0.55);
+  }
+  // spread
+  if(fires.length && fires.length<PERF.maxFires){
+    for(const f of [...fires]){
+      if(f.heat<0.45||f.age<1.1||rand()>dt*0.75) continue;
+      if(f.kind==='palm'){
+        for(const q of palmSpots){ if(q===f.palm||q.dead||q.burning) continue; if((q.x-f.palm.x)**2+(q.z-f.palm.z)**2<6.5*6.5){ ignitePalm(q,0.28); break; } }
+        if(!houseRuined && Math.hypot(f.palm.x-HX,f.palm.z-HZ)<12){ const s=surfaces[Math.floor(rand()*surfaces.length)]; if(s&&s.mesh&&s.mesh.visible) igniteSurf(s,null,surfaceCenter(s),0.3); }
+      } else {
+        const c=f.pos; let best=null,bd=9;
+        for(const s of surfaces){ if(s===f.surf||!s.mesh||!s.mesh.visible) continue; const q=surfaceCenter(s); const d=q.distanceTo(c); if(d<bd){bd=d;best=s;} }
+        if(best&&bd<6) igniteSurf(best,null,surfaceCenter(best),0.3);
+        for(const q of palmSpots){ if(q.dead||q.burning) continue; if((q.x-c.x)**2+(q.z-c.z)**2<8*8){ ignitePalm(q,0.25); break; } }
+      }
+    }
+  }
+  // house integrity — a lasting blaze will bring the house down
+  if(!houseRuined){
+    const hf=fires.filter(f=>f.kind==='surf');
+    if(hf.length) houseIntegrity=Math.max(0, houseIntegrity - dt*0.028*hf.reduce((a,f)=>a+f.heat,0));
+    if(!roofGone && houseIntegrity<=0.58) collapseRoof();
+    if(houseIntegrity<=0) ruinHouse();
+  }
+  if(fires.length && rand()<dt*8) noiseHit(0.07,0.06+0.02*Math.min(4,fires.length),2200);
+}
+
+function spray(p,noz,dt,mode='water'){
+  const cam=p.cam; const isFire=mode==='fire';
+  if(!isFire) p.water=Math.max(0,p.water-noz.use*dt);
+  p.recoil=Math.min(1,p.recoil+dt*10);
   const n=noz.rays; const origin=p.ballPos; let removedTotal=0; let anyHit=false;
   for(let r=0;r<n;r++){
     const ang=n===1?0:lerp(-noz.spread,noz.spread,r/(n-1));
     const dir=camDir.clone().applyAxisAngle(camUp,ang).normalize();
     let end=null, hitDist=RANGE, hitObj=null, normal=null, removed=0;
     const hh=castHouse(cam.position,dir,RANGE); const gh=marchGround(cam.position,dir,RANGE);
-    if(hh && (!gh || hh.distance<gh.dist)){ end=hh.point.clone(); hitDist=hh.distance; hitObj=hh.object; normal=hh.face.normal.clone().transformDirection(hh.object.matrixWorld); }
+    if(hh && (!gh || hh.distance<gh.dist)){ end=hh.point.clone(); hitDist=hh.distance; hitObj=hh.object; normal=hh.face?hh.face.normal.clone().transformDirection(hh.object.matrixWorld):new V3(0,1,0); }
     else if(gh){ end=gh.point; hitDist=gh.dist; normal=new V3(0,1,0); }
     if(hitObj && hitObj.userData.surf){ const s=hitObj.userData.surf; anyHit=true;
-      const amt=noz.str*dt*clamp(1.3-hitDist/RANGE,0.35,1); const prev=p.sprayHits[r];
-      if(prev && prev.surf===s && prev.uv.distanceTo(hh.uv)<0.25){ const steps=Math.max(1,Math.min(8,Math.ceil(prev.uv.distanceTo(hh.uv)*Math.max(s.w,s.h)/6))); for(let k=1;k<=steps;k++){ removed+=s.paint(prev.uv.clone().lerp(hh.uv,k/steps),noz.radius,amt/steps); } }
-      else removed+=s.paint(hh.uv,noz.radius,amt);
-      p.sprayHits[r]={surf:s,uv:hh.uv.clone()};
+      const amt=noz.str*dt*clamp(1.3-hitDist/RANGE,0.35,1);
+      if(isFire){ igniteSurf(s,hh.uv,end,dt*2.4); }
+      else {
+        const prev=p.sprayHits[r];
+        if(prev && prev.surf===s && prev.uv.distanceTo(hh.uv)<0.25){ const steps=Math.max(1,Math.min(8,Math.ceil(prev.uv.distanceTo(hh.uv)*Math.max(s.w,s.h)/6))); for(let k=1;k<=steps;k++){ removed+=s.paint(prev.uv.clone().lerp(hh.uv,k/steps),noz.radius,amt/steps); } }
+        else removed+=s.paint(hh.uv,noz.radius,amt);
+        p.sprayHits[r]={surf:s,uv:hh.uv.clone()};
+        // soaking a burning wall puts that whole surface out quickly
+        for(let i=fires.length-1;i>=0;i--){ const f=fires[i]; if(f.kind==='surf'&&f.surf===s){ f.heat-=dt*3.2; if(f.heat<=0) extinguish(f); } }
+        douseAt(end, 4.2+noz.radius*2, dt*3.5);
+      }
     } else p.sprayHits[r]=null;
+    if(isFire){ for(const pal of palmSpots){ if(pal.dead) continue; const oc=_t.set(pal.x,pal.h+pal.H*0.4,pal.z).sub(cam.position); const tc=oc.dot(dir); if(tc<0||tc>hitDist+1.3) continue; if(oc.lengthSq()-tc*tc<(1.15+pal.s)*(1.15+pal.s)) ignitePalm(pal,dt*2.0); } }
+    else if(end){ douseAt(end, 4.5+noz.radius*2, dt*3.5);
+      const abx=end.x-cam.position.x, aby=end.y-cam.position.y, abz=end.z-cam.position.z, ab2=abx*abx+aby*aby+abz*abz||1;
+      for(let i=fires.length-1;i>=0;i--){ const f=fires[i]; const t=Math.max(0,Math.min(1,((f.pos.x-cam.position.x)*abx+(f.pos.y-cam.position.y)*aby+(f.pos.z-cam.position.z)*abz)/ab2));
+        const cx=cam.position.x+abx*t, cy=cam.position.y+aby*t, cz=cam.position.z+abz*t;
+        if((f.pos.x-cx)**2+(f.pos.y-cy)**2+(f.pos.z-cz)**2<2.8*2.8){ f.heat-=dt*4.5; if(f.heat<=0) extinguish(f); } }
+    }
     removedTotal+=removed;
-    // a spray can knock light props around
     for(const pr of props){ if(pr.holders.size) continue; const oc=_t.copy(pr.pos).sub(cam.position); const tc=oc.dot(dir); if(tc<0||tc>RANGE) continue; if(oc.lengthSq()-tc*tc<pr.r*pr.r){ const f=(pr.light?9:pr.heavy?0:2)*dt; pr.vel.addScaledVector(dir,f); if(pr.light) pr.vel.y+=f*0.4; } }
     const reached=!!end; if(!end){ end=cam.position.clone().addScaledVector(dir,RANGE); end.y-=0.6; }
-    const tube=p.jetTubes[r]; tube.mesh.visible=true;
+    const tube=p.jetTubes[r]; tube.mesh.visible=true; if(tube.mesh.material.uniforms.uFire) tube.mesh.material.uniforms.uFire.value=isFire?1:0;
     const o2=origin.clone().addScaledVector(end.clone().sub(origin).normalize(),p.ballR*0.8); const len=o2.distanceTo(end); tube.mesh.material.uniforms.uLen.value=len;
-    const sag=len*0.02; const ctrl=o2.clone().lerp(end,0.5); const r0=n===1?0.035:0.02, r1=n===1?0.1:0.07;
+    const sag=isFire?-len*0.03:len*0.02; const ctrl=o2.clone().lerp(end,0.5); const r0=n===1?0.035:0.02, r1=n===1?(isFire?0.12:0.1):0.07;
     tube.update((t,out)=>{ bez(o2,ctrl,end,t,out); out.y-=Math.sin(t*Math.PI)*sag; out.addScaledVector(camUp,Math.sin(t*20-timeU.value*35)*0.012*t); }, t=>lerp(r0,r1,t));
     const dvec=end.clone().sub(o2).normalize();
-    for(let k=0;k<(n===1?PERF.jet:Math.ceil(PERF.jet/2));k++){ const t=rand(); const q=o2.clone().lerp(end,t); spawn(q.x,q.y,q.z,dvec.x*12+rr(-0.6,0.6),dvec.y*12+rr(-0.6,0.6),dvec.z*12+rr(-0.6,0.6),rr(0.03,0.06),rr(0.08,0.18),0.75,0.95,1,0,0.4,0); }
-    if(reached){ const dirtAmt=clamp(removed*3,0,1); const cr=lerp(0.85,0.42,dirtAmt), cg=lerp(0.96,0.33,dirtAmt), cb=lerp(1.0,0.2,dirtAmt);
+    const pr=isFire?1:0.75, pg=isFire?rr(0.35,0.8):0.95, pb=isFire?0.08:1;
+    for(let k=0;k<(n===1?PERF.jet:Math.ceil(PERF.jet/2));k++){ const t=rand(); const q=o2.clone().lerp(end,t); spawn(q.x,q.y,q.z,dvec.x*12+rr(-0.6,0.6),dvec.y*12+rr(-0.6,0.6)+(isFire?1.2:0),dvec.z*12+rr(-0.6,0.6),rr(0.03,0.07),rr(0.08,0.2),pr,pg,pb,0,isFire?-0.5:0.4,0); }
+    if(reached){ const dirtAmt=clamp(removed*3,0,1); const cr=isFire?1:lerp(0.85,0.42,dirtAmt), cg=isFire?rr(0.4,0.75):lerp(0.96,0.33,dirtAmt), cb=isFire?0.08:lerp(1.0,0.2,dirtAmt);
       const tdir=new V3().crossVectors(normal,new V3(0,1,0)); if(tdir.lengthSq()<0.01) tdir.set(1,0,0); tdir.normalize(); const bdir=new V3().crossVectors(normal,tdir);
       const nsp=n===1?PERF.splash:Math.ceil(PERF.splash/2.5);
       for(let k=0;k<nsp;k++){ const a=rand()*6.28, sp=rr(1.5,4.5); const v=normal.clone().multiplyScalar(rr(1.0,3.5)).addScaledVector(tdir,Math.cos(a)*sp).addScaledVector(bdir,Math.sin(a)*sp).addScaledVector(dvec,-0.5);
-        const dirty=rand()<0.6; spawn(end.x+normal.x*0.05,end.y+normal.y*0.05,end.z+normal.z*0.05,v.x,v.y,v.z,rr(0.04,0.09),rr(0.35,0.8),dirty?cr:0.85,dirty?cg:0.96,dirty?cb:1,0,1,0.5); }
-      if(rand()<(n===1?0.6:0.3)) spawn(end.x+normal.x*0.2,end.y+normal.y*0.2,end.z+normal.z*0.2,normal.x*0.6+rr(-0.3,0.3),rr(0.2,0.7),normal.z*0.6+rr(-0.3,0.3),rr(0.45,0.9),rr(0.5,0.9),0.92,0.98,1,1,-0.03,1.2);
-    } else for(let k=0;k<2;k++) spawn(end.x,end.y,end.z,dvec.x*8+rr(-1,1),dvec.y*8+rr(-1,1),dvec.z*8+rr(-1,1),rr(0.04,0.08),rr(0.6,1.0),0.8,0.95,1,0,1,0.3);
+        spawn(end.x+normal.x*0.05,end.y+normal.y*0.05,end.z+normal.z*0.05,v.x,v.y+(isFire?1:0),v.z,rr(0.04,0.1),rr(0.35,0.8),cr,cg,cb,0,isFire?-0.3:1,0.5); }
+      if(!isFire && rand()<(n===1?0.6:0.3)) spawn(end.x+normal.x*0.2,end.y+normal.y*0.2,end.z+normal.z*0.2,normal.x*0.6+rr(-0.3,0.3),rr(0.2,0.7),normal.z*0.6+rr(-0.3,0.3),rr(0.45,0.9),rr(0.5,0.9),0.92,0.98,1,1,-0.03,1.2);
+    } else for(let k=0;k<2;k++) spawn(end.x,end.y,end.z,dvec.x*8+rr(-1,1),dvec.y*8+rr(-1,1),dvec.z*8+rr(-1,1),rr(0.04,0.08),rr(0.6,1.0),pr,pg,pb,0,isFire?-0.2:1,0.3);
   }
-  if(!anyHit){ const a=castHouse(cam.position,camDir,30); if(a&&a.distance>RANGE) showPrompt(p,'⟶ Too far — get closer to the house',0.3); }
-  if(removedTotal>0.002){ p.streak+=dt; p.streakT=0.6; const lvl=Math.min(10,Math.floor(p.streak/1.5)); if(lvl>p.streakLevel){ p.streakLevel=lvl; SFX.tick(lvl); if(lvl>=2) showPrompt(p,lvl>=10?'🧽 MAX squeaky streak!':'🧽 Squeaky streak ×'+lvl+'!',0.9); } }
-  if(p.water<=0){ showPrompt(p,'😮 Out of water! Refill at the sea',2); SFX.sputter(); }
+  if(!anyHit && !isFire){ const a=castHouse(cam.position,camDir,30); if(a&&a.distance>RANGE) showPrompt(p,'⟶ Too far — get closer to the house',0.3); }
+  if(!isFire && removedTotal>0.002){ p.streak+=dt; p.streakT=0.6; const lvl=Math.min(10,Math.floor(p.streak/1.5)); if(lvl>p.streakLevel){ p.streakLevel=lvl; SFX.tick(lvl); if(lvl>=2) showPrompt(p,lvl>=10?'🧽 MAX squeaky streak!':'🧽 Squeaky streak ×'+lvl+'!',0.9); } }
+  if(!isFire && p.water<=0){ showPrompt(p,'😮 Out of water! Refill at the sea',2); SFX.sputter(); }
 }
+
 function releaseLev(p,throwIt){ const pr=p.lev.prop; p.lev.charge=0; p.lev.cand=null; if(!pr) return; pr.holders.delete(p); p.lev.prop=null; if(!pr.holders.size){ setPropGlow(pr,0); pr.airT=0.01; } }
 function holdTarget(p,out){ const cam=p.cam; out.copy(cam.position).addScaledVector(_t2.set(0,0,-1).applyQuaternion(cam.quaternion),p.lev.dist+(p.lev.prop?p.lev.prop.r:0)); return out; }
 const _t2=new V3();
@@ -1299,9 +1595,15 @@ function levitate(p,inp,dt,setUI){
     else { p.lev.charge=0; p.lev.cand=null; showPrompt(p,'🪶 Aim at something to lift',0.25); }
   } else { if(p.lev.cand && !p.lev.prop && p.lev.cand.holders.size===0) setPropGlow(p.lev.cand,0); p.lev.charge=0; p.lev.cand=null; }
 }
-function tryInteract(p){ for(const g of GRIMOIRES){ if(g.collected||!g.available()) continue; if(g.world.distanceTo(p.cam.position)<2.6){ collectGrimoire(g,p); return; } } }
-function collectGrimoire(g,p){ g.collected=true; if(!unlockedSpells.includes(g.spell)) unlockedSpells.push(g.spell); burst(g.world,PERF.burst*2,0.6,[0.85,0.7,1]); SFX.learn();
-  for(const q of activePlayers()){ q.spell=g.spell; q.hintLev=false; showPrompt(q,'✨ '+SPELLS[g.spell].icon+' '+SPELLS[g.spell].name+' learned! '+btnLabel(q,'spell')+' switches spells',4); } toast(g.learnText); g.fly=1; rumble(p,0.4,0.6,200); }
+function tryInteract(p){ if(!flintWorld.collected && p.cam.position.distanceTo(flintWorld.world)<2.8){ pickupFlint(p); return; } for(const g of GRIMOIRES){ if(g.collected||!g.available()) continue; if(g.world.distanceTo(p.cam.position)<2.6){ collectGrimoire(g,p); return; } } }
+function pickupFlint(p){ if(hasFlint||flintWorld.collected) return; hasFlint=true; flintWorld.collected=true; flintWorld.group.visible=false; burst(flintWorld.world,PERF.burst,0.5,[1,0.85,0.4]); SFX.spark(); chime([392,523.25,784],0.12); rumble(p,0.3,0.5,160);
+  toast('⚡ Flint and steel!'); const ready=unlockedSpells.includes('fire');
+  for(const q of activePlayers()) showPrompt(q, ready?'🔥 Hold '+btnLabel(q,'draw')+' to strike a spark and grow a fireball':'⚡ Flint and steel — the Fire grimoire is inside the house',4.5); }
+function collectGrimoire(g,p){ g.collected=true; if(!unlockedSpells.includes(g.spell)) unlockedSpells.push(g.spell); burst(g.world,PERF.burst*2,0.6,g.spell==='fire'?[1,0.45,0.1]:[0.85,0.7,1]); SFX.learn();
+  for(const q of activePlayers()){ q.spell=g.spell; q.hintLev=false;
+    if(g.spell==='fire' && !hasFlint) showPrompt(q,'⚡ You need a spark — find flint and steel on the island',5);
+    else showPrompt(q,'✨ '+SPELLS[g.spell].icon+' '+SPELLS[g.spell].name+' learned! '+btnLabel(q,'spell')+' switches spells',4); }
+  toast(g.learnText); g.fly=1; rumble(p,0.4,0.6,200); }
 
 // ---------- teaching hints ----------
 const HINT_SEA=new V3(3,1.2,59), HINT_WALL=new V3(HX-1.5,PAD_H+2.0,HZ+D/2+0.6);
@@ -1310,6 +1612,8 @@ function updateHints(p){ const s=p.hintSprite; let pos=null, icon='', label='';
   if(p.hint===1){ if(overallClean()>0.015||celebrated) p.hint=2; else if(p.water>0){ pos=HINT_WALL; icon='🌊'; label='hold '+btnLabel(p,'cast'); } }
   if(p.hint>=2 && unlockedSpells.includes('levitate') && !p.hintLev){ const pr=props.find(q=>q.kind==='crate')||props[0]; if(p.spell!=='levitate'){ pos=p.cam.position.clone().addScaledVector(camDir,3).add(new V3(0,0.6,0)); icon='🔄'; label=btnLabel(p,'spell')+' → Levitate'; } else { pos=pr.pos.clone().add(new V3(0,pr.r+0.9,0)); icon='🪶'; label='hold '+btnLabel(p,'cast'); } }
   if(!doorOpen||!GRIMOIRES[0].collected){ if(doorOpen && p.hint>=2 && !GRIMOIRES[0].collected){ pos=GRIMOIRES[0].world.clone().add(new V3(0,0.7,0)); icon='📖'; label=btnLabel(p,'interact'); } }
+  else if(unlockedSpells.includes('fire') && !hasFlint && !flintWorld.collected){ pos=flintWorld.world.clone().add(new V3(0,0.8,0)); icon='⚡'; label='Flint & steel'; }
+  else if(unlockedSpells.includes('fire') && hasFlint && p.fire<0.3){ pos=p.cam.position.clone().addScaledVector(camDir,2.4).add(new V3(0,0.4,0)); icon='🔥'; label='hold '+btnLabel(p,'draw')+' spark'; }
   if(pos && started){ drawHint(s,icon,label); s.visible=true; s.position.copy(pos); s.position.y+=Math.sin(timeU.value*4)*0.15; const d=s.position.distanceTo(p.cam.position); s.scale.setScalar(clamp(d*0.09,0.7,3.0)); }
   else s.visible=false;
 }
@@ -1368,13 +1672,14 @@ function update(dt){
   const pads=pollPads();
   clouds.rotation.y+=dt*0.004;
   for(const p of players){ if(!p.active) continue; const inp=gatherInput(p,pads,dt); if(!started){ inp.mx=inp.mz=0; inp.cast=inp.draw=inp.jump=false; inp.look=[0,0]; inp.ev=[]; } updatePlayer(p,inp,dt); }
-  updateProps(dt); updateCrab(dt);
+  updateProps(dt); updateCrab(dt); updateFires(dt);
+  if(!flintWorld.collected){ flintWorld.glint.material.opacity=0.5+0.5*Math.abs(Math.sin(timeU.value*4.2)); flintWorld.glint.scale.setScalar(0.55+0.22*Math.abs(Math.sin(timeU.value*5))); }
   // dirt textures, completions, milestones, secret
   let anyChange=false;
-  for(const s of surfaces){ if(s.dirtyFlag){ s.tex.needsUpdate=true; s.dirtyFlag=false; anyChange=true; if(!s.done && s.progress()>=0.985) completeSurface(s); }
+  for(const s of surfaces){ if(s.dirtyFlag){ s.tex.needsUpdate=true; s.dirtyFlag=false; anyChange=true; if(!s.done && s.progress()>=SURFACE_DONE) completeSurface(s); }
     if(s.shine>0){ s.shine=Math.max(0,s.shine-dt*0.8); s.mat.userData.u.uShine.value=Math.sin(s.shine*Math.PI)*0.6; } }
-  if(anyChange && !celebrated){ const oc=overallClean(); const ms=Math.floor(oc*4); if(ms>lastMilestone && ms<4){ lastMilestone=ms; toast(['','🌟 25% clean!','🌟🌟 Halfway there!','🌟🌟🌟 75% — almost sparkling!'][ms]); chime([659.25,783.99,987.77].slice(0,ms+1),0.12); }
-    if(oc>=0.99){ for(const s of surfaces) if(!s.done) completeSurface(s,true); celebrate(); } }
+  if(anyChange && !celebrated && !houseRuined){ const oc=overallClean(); const ms=Math.floor(oc*4); if(ms>lastMilestone && ms<4){ lastMilestone=ms; toast(['','🌟 25% clean!','🌟🌟 Halfway there!','🌟🌟🌟 75% — almost sparkling!'][ms]); chime([659.25,783.99,987.77].slice(0,ms+1),0.12); }
+    if(oc>=DOOR_GOAL){ for(const s of surfaces) if(!s.done) completeSurface(s,true); celebrate(); } }
   if(!secretFound && backWall.d[secretIdx]<CLEAN_T){ secretFound=true; toast('😊 You uncovered a hidden sun painting!'); chime([784,988,1175],0.12); burst(surfaceCenter(backWall).add(new V3(0,1.4,-0.3)),PERF.burst,0.6); }
   if(celebrated){ celebrateT+=dt; rainbow.material.uniforms.uA.value=Math.min(1,celebrateT/2); if(celebrateT<6) for(let k=0;k<PERF.confetti;k++) spawn(HX+rr(-6,6),PAD_H+rr(0,6.5),HZ+rr(-4,6),rr(-1,1),rr(1,3),rr(-1,1),rr(0.15,0.35),rr(0.8,1.6),1,rr(0.6,1),rr(0.3,1),2,0.2,1); }
   // door
@@ -1384,10 +1689,15 @@ function update(dt){
     g.book.rotation.y+=dt*0.8; g.group.position.y=g.world.y+Math.sin(timeU.value*2)*0.08; g.glow.material.opacity=(g.available()?1:0.35)*(0.75+0.25*Math.sin(timeU.value*3)); g.glow.scale.setScalar(1.1+0.15*Math.sin(timeU.value*3));
     if(g.available() && rand()<0.3){ const a=rand()*6.28; spawn(g.world.x+Math.cos(a)*0.4,g.world.y-0.1,g.world.z+Math.sin(a)*0.4,0,rr(0.3,0.8),0,rr(0.06,0.12),rr(0.8,1.4),0.85,0.7,1,2,-0.02,0.5); } }
   updateParticles(dt);
-  if(audio.ctx&&audio.hg){ const t=audio.ctx.currentTime; const sh=players.some(p=>p.active&&p.shooting), dr=players.some(p=>p.active&&p.drawing); audio.hg.gain.setTargetAtTime(sh?0.3:0,t,0.04); audio.bg.gain.setTargetAtTime(sh?0.22:0,t,0.04); audio.hb.frequency.setTargetAtTime(P1.nozzle===0?2800:1900,t,0.1); audio.wg.gain.setTargetAtTime(dr?0.5:0,t,0.08); }
-  hudT-=dt; if(hudT<=0){ hudT=0.1; const pc=overallClean()*100; const shown=celebrated?100:Math.min(99,Math.floor(pc)); cleanPctEl.textContent=shown+'%'; cleanFill.style.width=shown+'%';
+  if(audio.ctx&&audio.hg){ const t=audio.ctx.currentTime; const shW=players.some(p=>p.active&&p.shooting&&p.spell==='wash'), shF=players.some(p=>p.active&&p.shooting&&p.spell==='fire'); const drW=players.some(p=>p.active&&p.drawing&&p.spell!=='fire'), drF=players.some(p=>p.active&&(p.drawing||p.sparking)&&p.spell==='fire');
+    audio.hg.gain.setTargetAtTime(shW?0.3:0,t,0.04); audio.bg.gain.setTargetAtTime(shW?0.22:0,t,0.04); audio.hb.frequency.setTargetAtTime(P1.nozzle===0?2800:1900,t,0.1); audio.wg.gain.setTargetAtTime(drW?0.5:0,t,0.08);
+    if(audio.fg) audio.fg.gain.setTargetAtTime(shF||drF?0.2:0,t,0.05); if(audio.cg) audio.cg.gain.setTargetAtTime(Math.min(0.28,fires.length*0.05),t,0.08); }
+  hudT-=dt; if(hudT<=0){ hudT=0.1; const pc=overallClean()*100; const shown=houseRuined?0:(celebrated && pc>=99?100:Math.min(99,Math.floor(pc))); cleanPctEl.textContent=houseRuined?'ruins':(shown+'%'); cleanFill.style.width=(houseRuined?0:shown)+'%';
     $('joinHint').style.display=(started&&!split&&anyPad&&!DEBUG)?'block':'none'; $('touch').style.display=touchActive()?'block':'none'; document.body.classList.toggle('touchUI',touchActive());
-    for(const p of activePlayers()){ const e=p.el; e.wpct.textContent=Math.round(p.water*100)+'%'; e.wfill.style.width=(p.water*100)+'%'; e.water.classList.toggle('low',p.water<0.15);
+    for(const p of activePlayers()){ const e=p.el; const fire=p.spell==='fire'; e.water.classList.toggle('fire',fire);
+      const lbl=e.water.querySelector('.lbl'); if(lbl) lbl.textContent=fire?'🔥 Fireball':'💧 Water ball';
+      if(fire){ e.wpct.textContent='∞'; e.wfill.style.width='100%'; e.water.classList.remove('low'); }
+      else { e.wpct.textContent=Math.round(p.water*100)+'%'; e.wfill.style.width=(p.water*100)+'%'; e.water.classList.toggle('low',p.water<0.15); }
       const sp=SPELLS[p.spell]; const st=sp.icon+' '+sp.name; if(e.spell.textContent!==st) e.spell.textContent=st; e.nozBox.style.display=p.spell==='wash'?'flex':'none';
       e.noz.forEach((n,i)=>n.classList.toggle('on',i===p.nozzle)); const hint=unlockedSpells.length>1?(btnLabel(p,'spell')+' switch spell'):''; if(e.hint.textContent!==hint) e.hint.textContent=hint; } }
 }
@@ -1407,7 +1717,7 @@ function render(){
   renderer.setScissorTest(true);
   act.forEach((p,i)=>{ const [x,y,vw,vh]=vps[i]; renderer.setViewport(x,y,vw,vh); renderer.setScissor(x,y,vw,vh);
     const asp=vw/vh; if(p.cam.aspect!==asp){ p.cam.aspect=asp; p.cam.fov=asp<1.1?80:72; p.cam.updateProjectionMatrix(); }
-    houseHull.visible=!insideHouse(p.cam.position.x,p.cam.position.z); scene.userData.sky.position.copy(p.cam.position);
+    houseHull.visible=!houseRuined && !insideHouse(p.cam.position.x,p.cam.position.z); scene.userData.sky.position.copy(p.cam.position);
     renderer.render(scene,p.cam); renderer.clearDepth();
     if(viewCam.aspect!==asp||viewCam.fov!==p.cam.fov){ viewCam.aspect=asp; viewCam.fov=p.cam.fov; viewCam.updateProjectionMatrix(); }
     poseWand(p); renderer.render(viewScene,viewCam); });
@@ -1434,14 +1744,24 @@ window.__debug={
   setWater(v,i=0){ players[i].water=v; }, setNozzle(n,i=0){ players[i].nozzle=n; }, setSpell(s,i=0){ releaseLev(players[i]); players[i].spell=s; },
   hold(draw,shoot,i=0){ players[i].dbg.draw=!!draw; players[i].dbg.shoot=!!shoot; },
   pause(v){ paused=v; }, step(n,dt=1/60,fn){ for(let k=0;k<n;k++){ if(fn) fn(k); update(dt); } }, render,
-  get state(){ const p=P1; return {water:p.water,clean:overallClean(),drawing:p.drawing,shooting:p.shooting,celebrated,doorOpen,split,spells:[...unlockedSpells],spell:p.spell,lev:p.lev.prop&&p.lev.prop.name,
-    surfaces:surfaces.map(s=>[s.name,+s.progress().toFixed(3)]),palms:window.__palmCount,pos:p.pos.toArray().map(v=>+v.toFixed(2)),yaw:p.yaw,pitch:p.pitch,low:LOW,
+  get state(){ const p=P1; return {water:p.water,fire:p.fire,sparking:!!p.sparking,clean:overallClean(),drawing:p.drawing,shooting:p.shooting,celebrated,doorOpen,split,spells:[...unlockedSpells],spell:p.spell,lev:p.lev.prop&&p.lev.prop.name,
+    hasFlint, fires:fires.length, houseIntegrity:+houseIntegrity.toFixed(3), houseRuined, roofGone,
+    burningPalms:palmSpots.filter(q=>q.burning&&!q.dead).length, deadPalms:palmSpots.filter(q=>q.dead).length,
+    surfaces:surfaces.map(s=>[s.name,+s.progress().toFixed(3),+(s.heat||0).toFixed(2)]),palms:window.__palmCount,pos:p.pos.toArray().map(v=>+v.toFixed(2)),yaw:p.yaw,pitch:p.pitch,low:LOW,
     props:props.map(q=>[q.name,q.pos.toArray().map(v=>+v.toFixed(2)),q.holders.size])}; },
   cleanAll(){ for(const s of surfaces){ s.finish(); s.dirtyFlag=true; } }, finishCleaning(){ this.cleanAll(); },
   openDoorNow(){ if(!celebrated){ this.cleanAll(); update(1/60); } openDoor(); doorAnim=0.999; update(1/60); },
-  learn(id='levitate'){ const g=GRIMOIRES.find(g=>g.id===id); collectGrimoire(g,P1); },
+  learn(id='fire'){ const g=GRIMOIRES.find(g=>g.id===id)||GRIMOIRES[0]; collectGrimoire(g,P1); },
+  giveFlint(){ pickupFlint(P1); },
+  setFire(v,i=0){ players[i].fire=v; players[i].sparked=v>0; },
+  igniteHouse(){ const s=surfaces.find(q=>q.name==='Front wall')||surfaces[0]; igniteSurf(s,null,surfaceCenter(s),1); },
+  ignitePalmAt(x,z){ let best=palmSpots[0], bd=1e9; for(const q of palmSpots){ const d=(q.x-x)**2+(q.z-z)**2; if(d<bd){bd=d;best=q;} } ignitePalm(best,1); return [best.x,best.z,best.H]; },
+  burnHouse(){ if(!houseSnapLocked) snapshotHouse(); for(const s of surfaces.filter(q=>/wall|roof|door|deck/i.test(q.name)).slice(0,8)) igniteSurf(s,null,surfaceCenter(s),1); houseIntegrity=0; ruinHouse(); },
+  extinguishAll(){ douseAll(true); },
+  snapshotHouse, resetHouse,
   join(idx=1,style='x'){ joinP2(idx,style); }, leave(){ leaveP2(); },
-  house:{x:HX,z:HZ,y:PAD_H,floor:PAD_H+DECK_H}, groundAt, terrainH, props:()=>props.map(q=>({name:q.name,kind:q.kind,pos:q.pos.toArray()})), grimoire:()=>GRIMOIRES[0].world.toArray()
+  house:{x:HX,z:HZ,y:PAD_H,floor:PAD_H+DECK_H}, groundAt, terrainH, roofY, props:()=>props.map(q=>({name:q.name,kind:q.kind,pos:q.pos.toArray()})),
+  grimoire:()=>GRIMOIRES[0].world.toArray(), flint:()=>FLINT_POS.toArray()
 };
 </script>
 </body>
