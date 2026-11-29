@@ -97,7 +97,7 @@
 <body>
 <div id="overlay"><div id="card">
   <h1>Magic <span>Cleaning</span></h1>
-  <p class="sub">Island prototype — wash the grimy beach house, levitate things, and maybe play with fire…</p>
+  <p class="sub">Island prototype — burn the ivy, wash the tourist information centre, levitate things, and play with fire…</p>
   <table>
     <tr><td>Mouse</td><td>Look around</td></tr>
     <tr><td>W A S D</td><td>Move &nbsp;·&nbsp; <b>Shift</b> sprint &nbsp;·&nbsp; <b>Space</b> jump</td></tr>
@@ -111,13 +111,13 @@
     <tr><td>Esc</td><td>Pause / free the mouse</td></tr>
   </table>
   <div class="go" id="goBtn">Click to play (or press A on a controller)</div><div class="fsBtn">⛶ Fullscreen</div>
-  <div class="tip">Start empty — fill your water ball from the sea. Levitate is ready now. Fire is in a book inside the house (plus flint and steel). A Time grimoire is hidden inland. Clean surfaces to upgrade spray and tank. Chop palms with thrown stones, break the trunk into logs, and cook at the beach campfire — fruit and soups give short buffs.</div>
+  <div class="tip">Start empty — fill your water ball from the sea. Levitate is ready now. Fire is in a book next to the flint and steel on the beach. Burn the ivy off the tourist centre before you can wash it. A Time grimoire is hidden inland. Clean surfaces to upgrade spray and tank. Chop palms with thrown stones, break the trunk into logs, and cook at the beach campfire — fruit and soups give short buffs.</div>
 </div></div>
 
 <div id="hud">
-  <div class="panel" id="cleanPanel"><span class="lbl">🏠 House clean</span><span class="big" id="cleanPct">0%</span><div class="bar"><div class="fill" id="cleanFill"></div></div></div>
+  <div class="panel" id="cleanPanel"><span class="lbl">🏛️ Centre clean</span><span class="big" id="cleanPct">0%</span><div class="bar"><div class="fill" id="cleanFill"></div></div></div>
   <div id="toasts"></div>
-  <div id="celebrate"><div class="t">✨ Sparkling clean! ✨</div><div class="s">The beach house shines again 🏝️</div></div>
+  <div id="celebrate"><div class="t">✨ Sparkling clean! ✨</div><div class="s">The tourist centre shines again 🏝️</div></div>
   <div id="joinHint">🎮 Player 2: press <b>Start / +</b> on a second controller to join</div>
   <div id="divider"></div>
   <div class="fsBtn" id="fsHud">⛶</div>
@@ -611,50 +611,58 @@ function makeDirtyBox(name,sx,sy,sz,color,vis,pattern=0){
   surfaces.push(surf); houseRayTargets.push(mesh); addOutline(mesh,0.02); return mesh;
 }
 
-// ---------- HOUSE ----------
+
+// ---------- TOURIST INFORMATION CENTRE ----------
+function canvasTex(w,h,draw,rep=[1,1]){ const c=document.createElement('canvas'); c.width=w; c.height=h; draw(c.getContext('2d'),w,h); const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(rep[0],rep[1]); return t; }
+const warm=(c,e=0.32)=>{ const col=new THREE.Color(c); return toon(c,{emissive:col.clone().multiplyScalar(e)}); };
+const warmTex=(tex,e=0.32)=>new THREE.MeshToonMaterial({map:tex,gradientMap:grad,emissive:new THREE.Color(0xffe2b8).multiplyScalar(e),emissiveMap:tex});
+
 let doorPivot=null;
 const house=new THREE.Group(); house.position.set(HX,PAD_H,HZ); scene.add(house);
-const C_WALL=0x7fe6d6, C_ROOF=0xf2654d, C_TRIM=0xffffff, C_DOOR=0xffc93a, C_WOOD=0xd99a5c, C_SHUT=0xff8fa3;
-const W=8, D=6, WH=3.2, RISE=2.0;
+const C_WALL=0xf0e2c6, C_ROOF=0xf2654d, C_TRIM=0x2aa8a0, C_DOOR=0xffc93a, C_WOOD=0xd99a5c, C_SHUT=0x5ec1c8, C_SIGN=0x1e6e8a;
+const W=8, D=6, GH=2.8, UH=2.55, WH=GH+UH, RISE=1.6;
 const rectsOut=(rects)=>(x,y)=>{ for(const r of rects) if(x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3]) return false; return true; };
-function gableShape(withDoor){ const s=new THREE.Shape(); s.moveTo(-W/2,0); s.lineTo(W/2,0); s.lineTo(W/2,WH); s.lineTo(0,WH+RISE); s.lineTo(-W/2,WH); s.closePath();
+function gableShape(withDoor,withBalc){ const s=new THREE.Shape(); s.moveTo(-W/2,0); s.lineTo(W/2,0); s.lineTo(W/2,WH); s.lineTo(0,WH+RISE); s.lineTo(-W/2,WH); s.closePath();
   if(withDoor){ const h=new THREE.Path(); h.moveTo(-0.65,DECK_H); h.lineTo(-0.65,DECK_H+2.3); h.lineTo(0.65,DECK_H+2.3); h.lineTo(0.65,DECK_H); h.closePath(); s.holes.push(h); }
+  if(withBalc){ const h=new THREE.Path(); h.moveTo(-0.85,GH); h.lineTo(-0.85,GH+2.15); h.lineTo(0.85,GH+2.15); h.lineTo(0.85,GH); h.closePath(); s.holes.push(h); }
   return s; }
 function normUV(geo,minx,miny,w,h){ const p=geo.attributes.position, uv=geo.attributes.uv; for(let i=0;i<p.count;i++) uv.setXY(i,(p.getX(i)-minx)/w,(p.getY(i)-miny)/h); }
 function addWindow(parent,name,x,y){
-  const g=new THREE.PlaneGeometry(1.2,1.1); const m=makeDirtyPlane(name,g,1.2,1.1,0xffffff,4); m.position.set(x,y,0.03); parent.add(m);
-  for(const s of [-1,1]){ const sh=makeDirtyBox('Shutter',0.42,1.1,0.05,C_SHUT,[0,0,0,0,1,0]); sh.position.set(x+s*0.84,y,0.035); parent.add(sh); }
-  return [x-1.07,y-0.57,x+1.07,y+0.57];
+  const g=new THREE.PlaneGeometry(1.15,1.05); const m=makeDirtyPlane(name,g,1.15,1.05,0xffffff,4); m.position.set(x,y,0.03); parent.add(m);
+  for(const s of [-1,1]){ const sh=makeDirtyBox('Shutter',0.4,1.05,0.05,C_SHUT,[0,0,0,0,1,0]); sh.position.set(x+s*0.80,y,0.035); parent.add(sh); }
+  return [x-1.02,y-0.54,x+1.02,y+0.54];
 }
-function buildWall(name,isGable,pos,rotY,windows,door,porch){
+function buildWall(name,isGable,pos,rotY,windows,door,porch,balc){
   const grp=new THREE.Group(); grp.position.copy(pos); grp.rotation.y=rotY; grp.userData.part='wall'; house.add(grp);
-  const ww=isGable?W:D; const wh=isGable?WH+RISE:WH; const half=ww/2;
+  const ww=isGable?W:D, wh=isGable?WH+RISE:WH, half=ww/2;
   const excl=[[-half-1,-1,-half+0.13,10],[half-0.13,-1,half+1,10]];
-  const geo=isGable?new THREE.ShapeGeometry(gableShape(door)):new THREE.PlaneGeometry(ww,wh).translate(0,wh/2,0);
+  const geo=isGable?new THREE.ShapeGeometry(gableShape(door,balc)):new THREE.PlaneGeometry(ww,wh).translate(0,wh/2,0);
   normUV(geo,-half,0,ww,wh);
-  for(const w of windows) excl.push(addWindow(grp,name.replace('wall','window'),w[0],w[1]));
+  for(const w of windows) excl.push(addWindow(grp, name.replace('Wall','window'), w[0], w[1]));
   if(door){ const piv=new THREE.Group(); piv.position.set(-0.65,DECK_H,0.03); grp.add(piv); doorPivot=piv;
     const dg=new THREE.PlaneGeometry(1.3,2.3); dg.translate(0.65,1.15,0); const dm=makeDirtyPlane('Front door',dg,1.3,2.3,C_DOOR,5); dm.material.side=THREE.DoubleSide; piv.add(dm);
     const body=new THREE.Mesh(new THREE.BoxGeometry(1.28,2.28,0.05),toon(0xd9a52c)); body.position.set(0.65,1.15,-0.03); body.castShadow=true; piv.add(body); houseRayTargets.push(body);
-    const jm=toon(0xffffff);
+    const jm=toon(C_TRIM);
     for(const [x,y,w,h] of [[-0.71,DECK_H+1.17,0.12,2.34],[0.71,DECK_H+1.17,0.12,2.34],[0,DECK_H+2.36,1.54,0.12]]){ const j=new THREE.Mesh(new THREE.BoxGeometry(w,h,0.2),jm); j.position.set(x,y,-0.07); grp.add(j); addOutline(j,0.015); houseRayTargets.push(j); }
     excl.push([-0.78,DECK_H,0.78,DECK_H+2.44]); }
+  if(balc) excl.push([-0.95,GH,0.95,GH+2.22]);
   if(porch) excl.push([-half-1,-1,half+1,DECK_H]);
   const inExcl=rectsOut(excl);
   const inside=(lx,ly)=>{ const x=lx-half, y=ly; if(isGable && y>WH && y>WH+RISE*(1-Math.abs(x)/half)-0.12) return false; return inExcl(x,y); };
   const m=makeDirtyPlane(name,geo,ww,wh,C_WALL,1,inside); grp.add(m);
   return grp;
 }
-buildWall('Front wall',true,new V3(0,0,D/2),0,[[-2.45,1.85],[2.45,1.85]],true,true);
-buildWall('Back wall',true,new V3(0,0,-D/2),Math.PI,[[-2.0,1.85],[2.0,1.85]],false,false);
-buildWall('Right wall',false,new V3(W/2,0,0),Math.PI/2,[[0,1.85]],false,false);
-buildWall('Left wall',false,new V3(-W/2,0,0),-Math.PI/2,[[0,1.85]],false,false);
-// corner trims
+buildWall('Front wall',true,new V3(0,0,D/2),0,[[-2.45,1.7],[2.45,1.7],[-2.45,GH+1.35],[2.45,GH+1.35]],true,true,true);
+buildWall('Back wall',true,new V3(0,0,-D/2),Math.PI,[[-2.1,1.7],[2.1,1.7],[-2.1,GH+1.35],[2.1,GH+1.35]],false,false,false);
+buildWall('Right wall',false,new V3(W/2,0,0),Math.PI/2,[[0,1.7],[0,GH+1.35]],false,false,false);
+buildWall('Left wall',false,new V3(-W/2,0,0),-Math.PI/2,[[0,1.7],[0,GH+1.35]],false,false,false);
 for(const [sx,sz] of [[1,1],[-1,1],[1,-1],[-1,-1]]){
   const front=sz>0; const h=front?WH-DECK_H:WH; const y0=front?DECK_H:0;
   const p=makeDirtyBox('Corner trim',0.26,h,0.26,C_TRIM,[sx>0,sx<0,0,0,sz>0,sz<0]); p.position.set(sx*W/2,y0+h/2,sz*D/2); p.userData.part='wall'; house.add(p);
 }
-// roof
+{ const cm=toon(C_TRIM);
+  for(const [sx,sy,sz,x,z] of [[W+0.18,0.16,0.16,0,D/2+0.02],[W+0.18,0.16,0.16,0,-D/2-0.02],[0.16,0.16,D+0.18,W/2+0.02,0],[0.16,0.16,D+0.18,-W/2-0.02,0]]){
+    const b=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),cm); b.position.set(x,GH,z); b.userData.part='wall'; house.add(b); addOutline(b,0.015); } }
 {
   const th=Math.atan2(RISE,D/2), L=Math.hypot(RISE,D/2)+0.7, T=0.18, RW=W+1.0;
   for(const side of [1,-1]){
@@ -663,112 +671,292 @@ for(const [sx,sz] of [[1,1],[-1,1],[1,-1],[-1,-1]]){
     const slab=new THREE.Mesh(new THREE.BoxGeometry(RW,T,L),toon(0xc9473a)); slab.position.set(0,T/2,L/2); slab.castShadow=slab.receiveShadow=true; piv.add(slab); addOutline(slab,0.04);
     const pg=new THREE.PlaneGeometry(RW,L); pg.rotateX(-Math.PI/2);
     const top=makeDirtyPlane(side>0?'Front roof':'Back roof',pg,RW,L,C_ROOF,2,(x,y)=>y<L-0.34);
-    top.material.side=THREE.DoubleSide; // spray from the ground / underside
-    top.position.set(0,T+0.006,L/2); piv.add(top);
+    top.material.side=THREE.DoubleSide; top.position.set(0,T+0.006,L/2); piv.add(top);
   }
   const ridge=new THREE.Mesh(new THREE.BoxGeometry(RW+0.15,0.22,0.5),toon(0xb53a30)); ridge.position.set(0,WH+RISE+0.2,0); ridge.castShadow=true; ridge.userData.part='roof'; house.add(ridge); addOutline(ridge,0.035); houseRayTargets.push(ridge);
 }
-// body hull outline (walls + gables); hidden while a camera is inside
 let houseHull=null;
-{
-  const eg=new THREE.ExtrudeGeometry(gableShape(),{depth:D,bevelEnabled:false}); eg.translate(0,0,-D/2);
-  houseHull=new THREE.Mesh(hullGeo(eg),makeOutlineMat(0.06)); houseHull.userData.part='hull'; house.add(houseHull);
-}
-// porch deck + step
+{ const eg=new THREE.ExtrudeGeometry(gableShape(),{depth:D,bevelEnabled:false}); eg.translate(0,0,-D/2);
+  houseHull=new THREE.Mesh(hullGeo(eg),makeOutlineMat(0.06)); houseHull.userData.part='hull'; house.add(houseHull); }
 {
   const deck=makeDirtyBox('Porch deck',W+0.8,DECK_H,2.4,C_WOOD,[1,1,1,0,1,0],3); deck.position.set(0,DECK_H/2,D/2+1.2); deck.userData.part='deck'; house.add(deck);
   const step=makeDirtyBox('Porch step',1.6,0.2,0.35,C_WOOD,[1,1,1,0,1,0],3); step.position.set(0,0.1,D/2+2.4+0.175); step.userData.part='deck'; house.add(step);
 }
+// balcony
+{
+  const bal=new THREE.Group(); bal.position.set(0,GH,D/2+0.9); bal.userData.part='wall'; house.add(bal);
+  const deck=new THREE.Mesh(new THREE.BoxGeometry(4.6,0.12,1.8),toon(C_WOOD)); deck.position.y=-0.06; deck.castShadow=deck.receiveShadow=true; bal.add(deck); addOutline(deck,0.02);
+  const railM=toon(C_TRIM);
+  for(const [x,z,sx,sz] of [[-2.25,0,0.08,1.8],[2.25,0,0.08,1.8],[0,0.9,4.6,0.08]]){ const r=new THREE.Mesh(new THREE.BoxGeometry(sx,0.72,sz),railM); r.position.set(x,0.36,z); bal.add(r); addOutline(r,0.012); }
+  for(const x of [-2.25,-1.1,0,1.1,2.25]){ const p=new THREE.Mesh(new THREE.BoxGeometry(0.07,0.72,0.07),railM); p.position.set(x,0.36,0.9); bal.add(p); }
+  const jm=toon(C_TRIM);
+  for(const [x,y,w,h] of [[-0.92,1.08,0.12,2.2],[0.92,1.08,0.12,2.2],[0,2.22,1.96,0.12]]){ const j=new THREE.Mesh(new THREE.BoxGeometry(w,h,0.16),jm); j.position.set(x,y,-0.9); bal.add(j); addOutline(j,0.012); }
+  const sign=makeDirtyBox('Centre sign',2.4,0.45,0.08,C_SIGN,[0,0,0,0,1,0],0);
+  sign.position.set(0,DECK_H+2.7,D/2+0.12); sign.userData.part='wall'; house.add(sign);
+  const st=canvasTex(256,64,(g,w,h)=>{ g.fillStyle='#1e6e8a'; g.fillRect(0,0,w,h); g.fillStyle='#fff6d8'; g.font='bold 20px Trebuchet MS,sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('TOURIST INFORMATION',w/2,h/2+2); },[1,1]);
+  const pl=new THREE.Mesh(new THREE.PlaneGeometry(2.28,0.38), new THREE.MeshToonMaterial({map:st,gradientMap:grad})); pl.position.set(0,0,0.045); sign.add(pl);
+}
 
 // ---------- INTERIOR ----------
-const IW=W/2-0.12, ID=D/2-0.12, FLOOR=DECK_H; // inner half sizes and floor height
-function canvasTex(w,h,draw,rep=[1,1]){ const c=document.createElement('canvas'); c.width=w; c.height=h; draw(c.getContext('2d'),w,h); const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(rep[0],rep[1]); return t; }
-const warm=(c,e=0.32)=>{ const col=new THREE.Color(c); return toon(c,{emissive:col.clone().multiplyScalar(e)}); };
-const warmTex=(tex,e=0.32)=>new THREE.MeshToonMaterial({map:tex,gradientMap:grad,emissive:new THREE.Color(0xffe2b8).multiplyScalar(e),emissiveMap:tex});
+const IW=W/2-0.12, ID=D/2-0.12, FLOOR=DECK_H;
 const interior=new THREE.Group(); interior.userData.part='interior'; house.add(interior);
-const colliders=[]; // world-space AABBs {x0,x1,z0,z1,y0,y1}
-function addCollider(lx0,lx1,lz0,lz1,ly0,ly1,tag){ const c={x0:HX+lx0,x1:HX+lx1,z0:HZ+lz0,z1:HZ+lz1,y0:PAD_H+ly0,y1:PAD_H+ly1,tag,on:true}; colliders.push(c); return c; }
+const colliders=[];
+function addCollider(lx0,lx1,lz0,lz1,ly0,ly1,tag,flags){ const c={x0:HX+Math.min(lx0,lx1),x1:HX+Math.max(lx0,lx1),z0:HZ+Math.min(lz0,lz1),z1:HZ+Math.max(lz0,lz1),y0:PAD_H+ly0,y1:PAD_H+ly1,tag,on:true,stand:!!(flags&&flags.stand),ceil:!!(flags&&flags.ceil)}; colliders.push(c); return c; }
+
 {
   const plankTex=canvasTex(256,256,(g,w,h)=>{ for(let i=0;i<8;i++){ g.fillStyle=['#c98a52','#d39860','#bf7f48','#cf9157'][i%4]; g.fillRect(0,i*32,w,32); g.fillStyle='rgba(80,40,10,.55)'; g.fillRect(0,i*32,w,3); g.fillRect(((i*97)%200)+20,i*32,3,32); } },[2,2]);
-  const paperTex=canvasTex(128,128,(g,w,h)=>{ g.fillStyle='#fff1cf'; g.fillRect(0,0,w,h); g.fillStyle='#ffe0a8'; for(let i=0;i<4;i++) g.fillRect(i*32,0,14,h); g.fillStyle='#ff9e9e'; for(let y=8;y<h;y+=32) for(let x=7;x<w;x+=32){ g.beginPath(); g.arc(x,y,4,0,7); g.fill(); } },[4,2]);
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(IW*2,ID*2),warmTex(plankTex,0.3)); floor.rotation.x=-Math.PI/2; floor.position.y=FLOOR+0.005; floor.receiveShadow=true; interior.add(floor);
-  const ceil=new THREE.Mesh(new THREE.PlaneGeometry(IW*2,ID*2),warm(0xfff6e6,0.4)); ceil.rotation.x=Math.PI/2; ceil.position.y=WH; interior.add(ceil);
-  // ceiling beams
-  for(let i=-1;i<=1;i++){ const b=new THREE.Mesh(new THREE.BoxGeometry(IW*2,0.16,0.18),warm(0xa8673a,0.3)); b.position.set(0,WH-0.08,i*1.8); interior.add(b); addOutline(b,0.012); }
-  const wallMat=warmTex(paperTex,0.38);
-  const hgt=WH-FLOOR;
-  const mkWall=(geo,x,z,ry)=>{ const m=new THREE.Mesh(geo,wallMat); m.position.set(x,FLOOR,z); m.rotation.y=ry; m.receiveShadow=true; interior.add(m); houseRayTargets.push(m); return m; };
-  // front inner wall with the door hole (faces -z, i.e. into the room)
-  { const sh=new THREE.Shape(); sh.moveTo(-IW,0); sh.lineTo(IW,0); sh.lineTo(IW,hgt); sh.lineTo(-IW,hgt); sh.closePath();
-    const hole=new THREE.Path(); hole.moveTo(-0.65,0); hole.lineTo(0.65,0); hole.lineTo(0.65,2.3); hole.lineTo(-0.65,2.3); hole.closePath(); sh.holes.push(hole);
-    const g=new THREE.ShapeGeometry(sh); normUV(g,-IW,0,IW*2,hgt); mkWall(g,0,ID,Math.PI); }
-  const pg=(w)=>{ const g=new THREE.PlaneGeometry(w,hgt); g.translate(0,hgt/2,0); return g; };
-  mkWall(pg(IW*2),0,-ID,0); mkWall(pg(ID*2),-IW,0,Math.PI/2); mkWall(pg(ID*2),IW,0,-Math.PI/2);
-  // skirting
-  for(const [w,x,z,ry] of [[IW*2,0,-ID+0.03,0],[ID*2,-IW+0.03,0,Math.PI/2],[ID*2,IW-0.03,0,Math.PI/2]]){ const b=new THREE.Mesh(new THREE.BoxGeometry(w,0.14,0.06),warm(0x9c5f34,0.3)); b.position.set(x,FLOOR+0.07,z); b.rotation.y=ry; interior.add(b); }
-  // glowing windows (sky light) on the inside, matching the outside windows
-  const winMat=new THREE.MeshBasicMaterial({color:0xcff3ff}); const frameMat=warm(0xffffff,0.45);
-  const sunPatch=new THREE.MeshBasicMaterial({color:0xffe9a8,transparent:true,opacity:0.32,depthWrite:false,blending:THREE.AdditiveBlending});
-  const addInWin=(x,y,z,ry,nx,nz)=>{ const g=new THREE.Group(); g.position.set(x,y,z); g.rotation.y=ry; interior.add(g);
-    const pane=new THREE.Mesh(new THREE.PlaneGeometry(1.1,1.0),winMat); pane.position.z=0.012; g.add(pane);
-    for(const [w,h,px,py] of [[1.24,0.08,0,0.54],[1.24,0.08,0,-0.54],[0.08,1.16,0.6,0],[0.08,1.16,-0.6,0],[1.1,0.05,0,0],[0.05,1.0,0,0]]){ const f=new THREE.Mesh(new THREE.BoxGeometry(w,h,0.05),frameMat); f.position.set(px,py,0.03); g.add(f); }
-    const patch=new THREE.Mesh(new THREE.PlaneGeometry(1.2,1.5),sunPatch); patch.rotation.x=-Math.PI/2; patch.position.set(x+nx*1.0,FLOOR+0.012,z+nz*1.0); patch.rotation.z=ry; interior.add(patch);
+  // inner faces of the outer walls (so the room isn't see-through)
+  const inMat=warm(0xf7efe0,0.24);
+  const addIn=(w,h,x,y,z,ry)=>{ const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),inMat); m.position.set(x,y,z); m.rotation.y=ry; m.receiveShadow=true; interior.add(m); return m; };
+  // front (faces inward / -Z): ground L/R of door, lintel, upper L/R of balcony
+  addIn(IW-0.72, GH-FLOOR-0.02, -(IW+0.72)/2, (FLOOR+GH)/2, ID-0.02, Math.PI);
+  addIn(IW-0.72, GH-FLOOR-0.02,  (IW+0.72)/2, (FLOOR+GH)/2, ID-0.02, Math.PI);
+  addIn(IW*2, 0.48, 0, GH-0.24, ID-0.02, Math.PI);
+  addIn(IW-0.9, UH-0.05, -(IW+0.9)/2, GH+(UH)/2, ID-0.02, Math.PI);
+  addIn(IW-0.9, UH-0.05,  (IW+0.9)/2, GH+(UH)/2, ID-0.02, Math.PI);
+  // back
+  addIn(IW*2, WH-FLOOR-0.02, 0, (FLOOR+WH)/2, -ID+0.02, 0);
+  // sides
+  addIn(ID*2, WH-FLOOR-0.02, -IW+0.02, (FLOOR+WH)/2, 0, Math.PI/2);
+  addIn(ID*2, WH-FLOOR-0.02,  IW-0.02, (FLOOR+WH)/2, 0, -Math.PI/2);
+  // upper floor top finish
+  const upFloor=new THREE.Mesh(new THREE.PlaneGeometry(IW*2,ID*2),warmTex(plankTex,0.28)); upFloor.rotation.x=-Math.PI/2; upFloor.position.y=GH+0.005; upFloor.receiveShadow=true; interior.add(upFloor);
+
+
+  // upper floor slabs around a stair hole at the back
+  const holeX0=-0.2, holeX1=1.4, holeZ0=-ID, holeZ1=-1.5;
+  const mkSlab=(w,d,x,z)=>{ if(w<0.12||d<0.12) return;
+    const sl=new THREE.Mesh(new THREE.BoxGeometry(w,0.12,d),warmTex(plankTex,0.28)); sl.position.set(x,GH-0.06,z); sl.receiveShadow=sl.castShadow=true; interior.add(sl); addOutline(sl,0.01);
+    addCollider(x-w/2,x+w/2,z-d/2,z+d/2,GH-0.12,GH,'floor2',{stand:true,ceil:true}); };
+  mkSlab(IW*2, ID-0.02-holeZ1, 0, (holeZ1+ID)/2);
+  mkSlab(holeX0+IW, holeZ1-holeZ0, (-IW+holeX0)/2, (holeZ0+holeZ1)/2);
+  mkSlab(IW-holeX1, holeZ1-holeZ0, (IW+holeX1)/2, (holeZ0+holeZ1)/2);
+
+  const ceil=new THREE.Mesh(new THREE.PlaneGeometry(IW*2,ID*2),warm(0xfff6e6,0.35)); ceil.rotation.x=Math.PI/2; ceil.position.y=WH-0.01; interior.add(ceil);
+  addCollider(-IW,IW,-ID,ID,WH-0.08,WH+0.15,'ceil',{ceil:true});
+
+  const wallMat=warm(0xf7efe0,0.22);
+  const mkPart=(w,h,d,x,y,z,tag,flags)=>{ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),wallMat); m.position.set(x,y,z); m.receiveShadow=true; interior.add(m); addOutline(m,0.012); houseRayTargets.push(m);
+    addCollider(x-w/2,x+w/2,z-d/2,z+d/2,y-h/2,y+h/2,tag||'intwall',flags); return m; };
+
+  // --- restrooms (left wing) ---
+  mkPart(0.12,GH-FLOOR-0.04,2.85, -1.72,(FLOOR+GH)/2, 1.4, 'restwall');
+  mkPart(2.05,GH-FLOOR-0.04,0.12, -2.72,(FLOOR+GH)/2, 1.4, 'restdiv');
+  const doorWood=warm(0xe8d09a,0.2);
+  const mkIntDoor=(x,z,ry,label,col)=>{
+    const g=new THREE.Group(); g.position.set(x,FLOOR,z); g.rotation.y=ry; interior.add(g);
+    const d=new THREE.Mesh(new THREE.BoxGeometry(0.82,2.05,0.06),doorWood); d.position.y=1.05; g.add(d); addOutline(d,0.01);
+    const cv=canvasTex(64,64,(c)=>{ c.fillStyle=col; c.beginPath(); c.arc(32,32,26,0,7); c.fill(); c.fillStyle='#fff'; c.font='bold 32px Trebuchet MS,sans-serif'; c.textAlign='center'; c.textBaseline='middle'; c.fillText(label,32,34); },[1,1]);
+    const pl=new THREE.Mesh(new THREE.CircleGeometry(0.12,12), new THREE.MeshToonMaterial({map:cv,gradientMap:grad})); pl.position.set(0,1.45,0.04); g.add(pl);
   };
-  addInWin(-2.45,1.85,ID-0.005,Math.PI,0,-1); addInWin(2.45,1.85,ID-0.005,Math.PI,0,-1);
-  addInWin(-2.0,1.85,-ID+0.005,0,0,1); addInWin(2.0,1.85,-ID+0.005,0,0,1);
-  addInWin(IW-0.005,1.85,0,-Math.PI/2,-1,0); addInWin(-IW+0.005,1.85,0,Math.PI/2,1,0);
-  // rug
-  const rug=new THREE.Mesh(new THREE.CircleGeometry(1.3,40),new THREE.MeshToonMaterial({gradientMap:grad,map:canvasTex(256,256,(g,w)=>{ const cs=['#e8574a','#ffcf3d','#4fc9b8','#ff8fa3','#7c5cd6']; for(let i=0;i<10;i++){ g.fillStyle=cs[i%5]; g.beginPath(); g.arc(128,128,128-i*12.8,0,7); g.fill(); } }),emissive:0x553322}));
-  rug.rotation.x=-Math.PI/2; rug.scale.set(1.25,0.9,1); rug.position.set(-0.2,FLOOR+0.015,0.6); rug.receiveShadow=true; interior.add(rug);
-  // table with the grimoire
-  const wood=warm(0xb9773f,0.3), dark=warm(0x8a5229,0.3);
-  const table=new THREE.Group(); table.position.set(2.2,FLOOR,-1.55); interior.add(table);
-  { const top=new THREE.Mesh(new THREE.BoxGeometry(1.5,0.1,0.95),wood); top.position.y=0.8; table.add(top); addOutline(top,0.015);
-    for(const [x,z] of [[-0.65,-0.38],[0.65,-0.38],[-0.65,0.38],[0.65,0.38]]){ const l=new THREE.Mesh(new THREE.BoxGeometry(0.09,0.8,0.09),dark); l.position.set(x,0.4,z); table.add(l); addOutline(l,0.01); }
-    const cloth=new THREE.Mesh(new THREE.BoxGeometry(0.7,0.012,0.98),warm(0x7c5cd6,0.35)); cloth.position.y=0.86; table.add(cloth);
-    const candle=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,0.18,10),warm(0xfff3d6,0.5)); candle.position.set(-0.55,0.95,0.25); table.add(candle);
-    const flame=new THREE.Mesh(new THREE.SphereGeometry(0.03,8,6),new THREE.MeshBasicMaterial({color:0xffc04a})); flame.scale.y=1.6; flame.position.set(-0.55,1.08,0.25); table.add(flame); }
-  addCollider(2.2-0.78,2.2+0.78,-1.55-0.5,-1.55+0.5,0,0.86,'table');
-  // bed
-  const bed=new THREE.Group(); bed.position.set(-2.55,FLOOR,-1.45); interior.add(bed);
-  { const frame=new THREE.Mesh(new THREE.BoxGeometry(1.4,0.35,2.2),dark); frame.position.y=0.2; bed.add(frame); addOutline(frame,0.015);
-    const mat=new THREE.Mesh(new THREE.BoxGeometry(1.3,0.18,2.1),warm(0xffffff,0.4)); mat.position.y=0.46; bed.add(mat);
-    const blanket=new THREE.Mesh(new THREE.BoxGeometry(1.36,0.08,1.4),warm(0x4fc9b8,0.35)); blanket.position.set(0,0.57,0.33); bed.add(blanket); addOutline(blanket,0.01);
-    const pillow=new THREE.Mesh(new THREE.BoxGeometry(0.9,0.16,0.45),warm(0xfff0c8,0.45)); pillow.position.set(0,0.62,-0.75); bed.add(pillow); addOutline(pillow,0.01);
-    const head=new THREE.Mesh(new THREE.BoxGeometry(1.5,1.0,0.12),wood); head.position.set(0,0.5,-1.1); bed.add(head); addOutline(head,0.015); }
-  addCollider(-2.55-0.75,-2.55+0.75,-1.45-1.15,-1.45+1.1,0,0.7,'bed');
-  // shelf with books on the right wall
-  const shelf=new THREE.Group(); shelf.position.set(IW-0.25,FLOOR,1.4); shelf.rotation.y=-Math.PI/2; interior.add(shelf);
-  { const sideG=new THREE.BoxGeometry(0.06,1.9,0.42); for(const x of [-0.6,0.6]){ const sd=new THREE.Mesh(sideG,dark); sd.position.set(x,0.95,0); shelf.add(sd); addOutline(sd,0.01); }
-    const bc=[0xe8574a,0x4f8fe0,0xffcf3d,0x5cc46a,0xc77dff,0xff8fa3];
-    for(let k=0;k<4;k++){ const b=new THREE.Mesh(new THREE.BoxGeometry(1.26,0.05,0.42),wood); b.position.y=0.1+k*0.58; shelf.add(b); addOutline(b,0.008);
-      if(k<3){ let x=-0.52; while(x<0.48){ const bw=0.06+rand()*0.06, bh=0.3+rand()*0.15; const bk=new THREE.Mesh(new THREE.BoxGeometry(bw,bh,0.28),warm(bc[Math.floor(rand()*bc.length)],0.3)); bk.position.set(x+bw/2,0.125+k*0.58+bh/2,0); bk.rotation.z=(rand()-0.5)*0.12; shelf.add(bk); x+=bw+0.01; } } } }
-  addCollider(IW-0.5,IW,1.4-0.68,1.4+0.68,0,1.9,'shelf');
-  // potted plant
-  { const pot=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.16,0.35,12),warm(0xd8743a,0.3)); pot.position.set(-IW+0.4,FLOOR+0.175,ID-0.45); interior.add(pot); addOutline(pot,0.01);
-    for(let k=0;k<6;k++){ const lf=new THREE.Mesh(new THREE.SphereGeometry(0.22,8,6),warm(0x5cc46a,0.3)); lf.scale.set(0.5,1.2,0.25); const a=k/6*6.28; lf.position.set(-IW+0.4+Math.cos(a)*0.15,FLOOR+0.62,ID-0.45+Math.sin(a)*0.15); lf.rotation.set(Math.sin(a)*0.5,a,Math.cos(a)*0.5); interior.add(lf); } }
-  addCollider(-IW,-IW+0.65,ID-0.7,ID,0,1.0,'plant');
+  mkIntDoor(-1.66, 2.4, Math.PI/2, 'M', '#3a7bd4');
+  mkIntDoor(-1.66, 0.5, Math.PI/2, 'F', '#d45a9a');
+  // keep players out of the tiny cubicles
+  addCollider(-IW, -1.66, 1.46, ID, FLOOR, GH, 'restM');
+  addCollider(-IW, -1.66, 0.05, 1.34, FLOOR, GH, 'restF');
+
+  // --- utilities / storage (right wing) ---
+  mkPart(0.12,GH-FLOOR-0.04,2.5, 1.85,(FLOOR+GH)/2, 1.45, 'storewall');
+  const mkIntDoor2=(x,z,ry)=>{ const g=new THREE.Group(); g.position.set(x,FLOOR,z); g.rotation.y=ry; interior.add(g);
+    const d=new THREE.Mesh(new THREE.BoxGeometry(0.78,2.0,0.06),doorWood); d.position.y=1.02; g.add(d); addOutline(d,0.01); };
+  mkIntDoor2(1.91, 1.45, -Math.PI/2);
+  // shelves in storage
+  { const sh=new THREE.Group(); sh.position.set(2.85,FLOOR,1.5); interior.add(sh);
+    const bk=new THREE.Mesh(new THREE.BoxGeometry(1.5,1.7,0.4),warm(0xb57a45,0.2)); bk.position.set(0,0.85,0); sh.add(bk); addOutline(bk,0.012);
+    for(const y of [0.35,0.85,1.35]){ const pl=new THREE.Mesh(new THREE.BoxGeometry(1.48,0.05,0.42),warm(0xc98a52,0.25)); pl.position.set(0,y,0); sh.add(pl); }
+    addCollider(2.1, IW, 0.7, 2.4, FLOOR, FLOOR+1.8, 'shelf'); }
+
+  // --- reception desk (lobby, slightly right of center, facing the door) ---
+  { const desk=new THREE.Group(); desk.position.set(0.55,FLOOR,0.85); interior.add(desk);
+    const top=new THREE.Mesh(new THREE.BoxGeometry(2.1,0.08,0.7),warm(0xc47a3a,0.25)); top.position.y=1.02; desk.add(top); addOutline(top,0.012);
+    const body=new THREE.Mesh(new THREE.BoxGeometry(2.0,1.0,0.6),warm(0xe8d4b0,0.2)); body.position.y=0.5; desk.add(body);
+    const sign=new THREE.Mesh(new THREE.BoxGeometry(0.35,0.35,0.06),warm(0x1e6e8a,0.3)); sign.position.set(-0.7,1.28,0); desk.add(sign);
+    const cv=canvasTex(64,64,(c)=>{ c.fillStyle='#1e6e8a'; c.fillRect(0,0,64,64); c.fillStyle='#fff6d8'; c.font='bold 44px Trebuchet MS,sans-serif'; c.textAlign='center'; c.textBaseline='middle'; c.fillText('i',32,36); },[1,1]);
+    const ipl=new THREE.Mesh(new THREE.PlaneGeometry(0.3,0.3), new THREE.MeshToonMaterial({map:cv,gradientMap:grad})); ipl.position.set(-0.7,1.28,0.035); desk.add(ipl);
+    addCollider(-0.5,1.6, 0.5, 1.2, FLOOR, FLOOR+1.08, 'desk',{stand:true}); }
+
+  // brochure racks (left of lobby)
+  { const rack=new THREE.Group(); rack.position.set(-1.15,FLOOR,2.15); rack.rotation.y=0.15; interior.add(rack);
+    const frame=new THREE.Mesh(new THREE.BoxGeometry(0.9,1.25,0.28),warm(0x8a5a32,0.2)); frame.position.y=0.7; rack.add(frame); addOutline(frame,0.01);
+    const cols=['#e85a4f','#f0c14a','#4aa8e8','#6fbf6a','#d47ac8','#f3efe6'];
+    for(let i=0;i<6;i++){ const b=new THREE.Mesh(new THREE.BoxGeometry(0.22,0.32,0.02),warm(parseInt(cols[i].slice(1),16),0.35)); b.position.set(-0.28+(i%3)*0.28, 0.45+Math.floor(i/3)*0.42, 0.14); b.rotation.x=-0.35; rack.add(b); }
+    addCollider(-1.55,-0.75, 1.9, 2.45, FLOOR, FLOOR+1.3, 'rack'); }
+
+  // exhibit: island map on a stand
+  { const ex=new THREE.Group(); ex.position.set(-0.55,FLOOR,-0.35); interior.add(ex);
+    const ped=new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.34,0.9,10),warm(0xc8a878,0.2)); ped.position.y=0.45; ex.add(ped); addOutline(ped,0.012);
+    const map=canvasTex(256,192,(g,w,h)=>{ g.fillStyle='#d8efe8'; g.fillRect(0,0,w,h); g.fillStyle='#7ec8e8'; g.beginPath(); g.ellipse(128,108,70,48,0.2,0,7); g.fill();
+      g.fillStyle='#6ecf6a'; g.beginPath(); g.ellipse(128,100,58,40,0.2,0,7); g.fill();
+      g.fillStyle='#f3e2a0'; g.beginPath(); g.ellipse(140,118,28,12,0.3,0,7); g.fill();
+      g.fillStyle='#1e6e8a'; g.font='bold 18px Trebuchet MS,sans-serif'; g.textAlign='center'; g.fillText('ISLAND MAP',128,28);
+      g.fillStyle='#c4472a'; g.beginPath(); g.arc(148,96,4,0,7); g.fill(); },[1,1]);
+    const board=new THREE.Mesh(new THREE.BoxGeometry(0.95,0.7,0.04), new THREE.MeshToonMaterial({map:map,gradientMap:grad})); board.position.set(0,1.25,0); board.rotation.x=-0.35; ex.add(board); addOutline(board,0.01);
+    addCollider(-0.9,-0.2, -0.7, 0.0, FLOOR, FLOOR+1.4, 'exhibit'); }
+
+  // --- stairs along the back, rising toward +x ---
+  const steps=12, rise=(GH-FLOOR)/steps, run=0.26;
+  const s0x=-0.15, s0z=-2.55;
+  for(let i=0;i<steps;i++){
+    const y=FLOOR+rise*(i+1);
+    const x=s0x+run*i+run*0.5;
+    const st=new THREE.Mesh(new THREE.BoxGeometry(run+0.02,rise,1.15),warm(0xc48a52,0.22)); st.position.set(x,y-rise*0.5,s0z); interior.add(st); if(i%2===0) addOutline(st,0.008);
+    addCollider(x-(run+0.04)/2, x+(run+0.04)/2, s0z-0.58, s0z+0.58, y-rise-0.02, y, 'stair',{stand:true});
+  }
+  // stair rail
+  { const rail=new THREE.Mesh(new THREE.BoxGeometry(steps*run,0.06,0.06),warm(C_TRIM,0.2)); rail.position.set(s0x+steps*run*0.5, FLOOR+(GH-FLOOR)*0.5+0.45, s0z-0.55); rail.rotation.z=Math.atan2(GH-FLOOR, steps*run); interior.add(rail); }
+
+  // --- upper office (back-right) ---
+  { const desk=new THREE.Group(); desk.position.set(2.35,GH,-0.15); interior.add(desk);
+    const top=new THREE.Mesh(new THREE.BoxGeometry(1.5,0.07,0.7),warm(0x8d5a32,0.22)); top.position.y=0.74; desk.add(top); addOutline(top,0.01);
+    const body=new THREE.Mesh(new THREE.BoxGeometry(1.4,0.7,0.62),warm(0xe2c8a0,0.18)); body.position.y=0.35; desk.add(body);
+    addCollider(1.6, 3.1, -0.55, 0.25, GH, GH+0.8, 'office',{stand:true});
+    const ch=new THREE.Mesh(new THREE.BoxGeometry(0.42,0.45,0.42),warm(0x4a7aa0,0.2)); ch.position.set(2.35,GH+0.22,-0.7); interior.add(ch); addOutline(ch,0.01); }
+
+  // viewing benches near the balcony opening
+  { const ben=new THREE.Mesh(new THREE.BoxGeometry(1.6,0.42,0.4),warm(0xc48a52,0.22)); ben.position.set(-1.7,GH+0.21,1.7); interior.add(ben); addOutline(ben,0.01);
+    addCollider(-2.5,-0.9, 1.45, 1.95, GH, GH+0.42, 'bench',{stand:true}); }
+
+  // skirting on ground
+  for(const [w,x,z,ry] of [[IW*2,0,-ID+0.03,0],[ID*2,-IW+0.03,0,Math.PI/2],[ID*2,IW-0.03,0,Math.PI/2]]){ const b=new THREE.Mesh(new THREE.BoxGeometry(w,0.14,0.06),warm(0x9c5f34,0.3)); b.position.set(x,FLOOR+0.07,z); b.rotation.y=ry; interior.add(b); }
 }
-// wall colliders (outer shell, thickness from inner plane to just outside the trims)
+
+// outer shell colliders
 const T0=0.16;
 addCollider(-W/2-0.15,-0.66,D/2-T0,D/2+0.18,-1,9,'wallF'); addCollider(0.66,W/2+0.15,D/2-T0,D/2+0.18,-1,9,'wallF');
-addCollider(-0.66,0.66,D/2-T0,D/2+0.18,DECK_H+2.3,9,'lintel');
-const doorCollider=addCollider(-0.66,0.66,D/2-T0,D/2+0.18,-1,9,'door');
+addCollider(-0.66,0.66,D/2-T0,D/2+0.18,DECK_H+2.3,GH,'lintel');
+addCollider(-0.95,0.95,D/2-T0,D/2+0.18,GH+2.15,9,'lintel');
+const doorCollider=addCollider(-0.66,0.66,D/2-T0,D/2+0.18,-1,DECK_H+2.3,'door');
 addCollider(-W/2-0.15,W/2+0.15,-D/2-0.18,-D/2+T0,-1,9,'wallB');
 addCollider(W/2-T0,W/2+0.18,-D/2-0.15,D/2+0.15,-1,9,'wallR'); addCollider(-W/2-0.18,-W/2+T0,-D/2-0.15,D/2+0.15,-1,9,'wallL');
+// balcony deck stand + rails
+addCollider(-2.3,2.3, D/2+0.05, D/2+1.8, GH-0.12, GH, 'balcony',{stand:true});
+addCollider(-2.35,-2.15, D/2+0.05, D/2+1.8, GH, GH+0.75, 'balrail');
+addCollider(2.15,2.35, D/2+0.05, D/2+1.8, GH, GH+0.75, 'balrail');
+addCollider(-2.3,2.3, D/2+1.7, D/2+1.85, GH, GH+0.75, 'balrail');
+// ivy temporarily blocks the doorway (toggled in ivy update)
+const ivyDoorCollider=addCollider(-0.7,0.7, D/2-0.05, D/2+0.35, -1, DECK_H+2.35, 'ivyDoor');
+
 function insideHouse(x,z){ return Math.abs(x-HX)<IW && Math.abs(z-HZ)<ID; }
+function balconyY(x,z){ const lx=x-HX, lz=z-HZ; if(lz>D/2-0.05 && lz<D/2+1.8 && Math.abs(lx)<2.3) return PAD_H+GH; return null; }
 
 scene.updateMatrixWorld(true);
-const TOTAL_W=surfaces.reduce((a,s)=>a+s.totalW,0);
 
+let roofGone=false, houseRuined=false, houseIntegrity=1, doorOpen=false, doorAnim=0, hasFlint=false;
+// ---------- OVERGROWN IVY (must be burned off before washing / entry) ----------
+const ivyPatches=[];
+const ivyGroup=new THREE.Group(); ivyGroup.userData.part='ivy'; house.add(ivyGroup);
+const IVY_CAP=LOW?120:240;
+const leafGeo=new THREE.PlaneGeometry(0.42,0.55);
+const ivyColors=[new THREE.Color(0x2e8a34), new THREE.Color(0x4db848), new THREE.Color(0x1f6a28), new THREE.Color(0x6fbf52), new THREE.Color(0x3a9a3c)];
+const ivyMat=new THREE.MeshToonMaterial({color:0x48b04a, gradientMap:grad, side:THREE.DoubleSide, emissive:new THREE.Color(0x1a6a22), emissiveIntensity:0.45});
+const ivyIM=new THREE.InstancedMesh(leafGeo, ivyMat, IVY_CAP);
+ivyIM.castShadow=false; ivyIM.receiveShadow=true; ivyIM.frustumCulled=false; ivyIM.count=0; ivyIM.userData.part='ivy'; ivyGroup.add(ivyIM);
+const _ivyM=new THREE.Matrix4(), _ivyQ=new THREE.Quaternion(), _ivyP=new V3(), _ivyS=new V3(), _ivyE=new V3();
+const vineMat=toon(0x245c28);
+function addIvyPatch({name,surfName,pos,rotY,w,h,blocksDoor,n}){
+  const patch={name,surfName,pos:pos.clone(),rotY,w,h,blocksDoor:!!blocksDoor,health:1,burning:0,slots:[],mesh:null};
+  // vine lattice
+  const g=new THREE.Group(); g.position.copy(pos); g.rotation.y=rotY; g.userData.part='ivy'; ivyGroup.add(g);
+  const vines=Math.max(3,Math.round(w*1.1));
+  for(let i=0;i<vines;i++){
+    const x=-w/2+0.15+i*(w-0.3)/Math.max(1,vines-1);
+    const vg=new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.035,h,5),vineMat);
+    vg.position.set(x,h/2,0.02); g.add(vg);
+  }
+  for(let j=0;j<3;j++){ const yg=new THREE.Mesh(new THREE.BoxGeometry(w*0.92,0.03,0.03),vineMat); yg.position.set(0,h*(0.2+j*0.3),0.03); g.add(yg); }
+  patch.mesh=g;
+  ivyPatches.push(patch);
+  return patch;
+}
+// cover every exterior face, door, and windows
+addIvyPatch({name:'ivy-front',surfName:'Front wall',pos:new V3(0,0,D/2+0.08),rotY:0,w:W-0.2,h:WH-0.1,blocksDoor:true,n:40});
+addIvyPatch({name:'ivy-door',surfName:'Front door',pos:new V3(0,DECK_H,D/2+0.11),rotY:0,w:1.5,h:2.45,blocksDoor:true,n:16});
+addIvyPatch({name:'ivy-back',surfName:'Back wall',pos:new V3(0,0,-D/2-0.08),rotY:Math.PI,w:W-0.2,h:WH-0.1,n:36});
+addIvyPatch({name:'ivy-right',surfName:'Right wall',pos:new V3(W/2+0.08,0,0),rotY:Math.PI/2,w:D-0.2,h:WH-0.1,n:28});
+addIvyPatch({name:'ivy-left',surfName:'Left wall',pos:new V3(-W/2-0.08,0,0),rotY:-Math.PI/2,w:D-0.2,h:WH-0.1,n:28});
+addIvyPatch({name:'ivy-sign',surfName:'Centre sign',pos:new V3(0,DECK_H+2.5,D/2+0.16),rotY:0,w:2.6,h:0.7,blocksDoor:false,n:8});
+
+function scatterIvyLeaves(){
+  let n=0;
+  const maxPer=LOW?18:34;
+  for(const p of ivyPatches){
+    p.slots.length=0;
+    const count=Math.min(maxPer, Math.round(16+p.w*p.h*1.15));
+    const cos=Math.cos(p.rotY), sin=Math.sin(p.rotY);
+    for(let i=0;i<count && n<IVY_CAP;i++){
+      const lu=rand(), lv=rand();
+      const lx=-p.w/2+0.08+lu*(p.w-0.16), ly=0.08+lv*(p.h-0.16);
+      const wx=p.pos.x+lx*cos + 0.04*sin, wz=p.pos.z-lx*sin + 0.04*cos, wy=p.pos.y+ly;
+      const sc=rr(0.7,1.25);
+      p.slots.push({i:n, lx, ly, wx, wy, wz, sc, col:ivyColors[i%ivyColors.length].clone(), yaw:p.rotY+rr(-0.25,0.25), tilt:rr(-0.35,0.45)});
+      n++;
+    }
+  }
+  ivyIM.count=n;
+  return n;
+}
+function refreshIvyVisuals(){
+  let shown=0;
+  for(const p of ivyPatches){
+    const alive=p.health>0.02;
+    if(p.mesh) p.mesh.visible=alive && !houseRuined;
+    const char=1-p.health;
+    for(const sl of p.slots){
+      if(!alive){ _ivyS.set(0.001,0.001,0.001); }
+      else { const s=sl.sc*(0.55+0.5*p.health)*(p.burning>0?1+0.1*Math.sin(timeU.value*18+sl.i):1); _ivyS.set(s*(p.health<0.35?0.7:1), s, s*(p.health<0.35?0.7:1)); }
+      _ivyQ.setFromEuler(new THREE.Euler(sl.tilt, sl.yaw, sl.tilt*0.2, 'YXZ'));
+      _ivyP.set(sl.wx, sl.wy, sl.wz);
+      _ivyM.compose(_ivyP,_ivyQ,_ivyS);
+      ivyIM.setMatrixAt(sl.i,_ivyM);
+      shown++;
+    }
+  }
+  ivyIM.instanceMatrix.needsUpdate=true;
+  const doorBlocked=ivyPatches.some(p=>p.blocksDoor&&p.health>0.05);
+  if(ivyDoorCollider) ivyDoorCollider.on=doorBlocked && !houseRuined && !doorOpen;
+}
+const CHAR_IVY=new THREE.Color(0x2a1c12);
+scatterIvyLeaves();
+// CHAR may not exist yet (defined in 07). Use local until then — already have CHAR_IVY.
+refreshIvyVisuals();
+
+function ivyOnSurf(s){ if(!s) return false; return ivyPatches.some(p=>p.surfName===s.name && p.health>0.05); }
+function ivyCleared(){ return ivyPatches.every(p=>p.health<=0.05); }
+function ivyDoorCleared(){ return ivyPatches.filter(p=>p.blocksDoor).every(p=>p.health<=0.05); }
+function burnIvyAt(point,amt=0.35){
+  if(!point||houseRuined) return 0;
+  let n=0;
+  for(const p of ivyPatches){
+    if(p.health<=0) continue;
+    // world-space proximity to the patch rectangle
+    const cos=Math.cos(p.rotY), sin=Math.sin(p.rotY);
+    const rx=point.x-(HX+p.pos.x), rz=point.z-(HZ+p.pos.z);
+    const localX= rx*cos - rz*sin;
+    const localZ= rx*sin + rz*cos;
+    const localY= point.y-(PAD_H+p.pos.y);
+    if(Math.abs(localX)<p.w*0.5+0.4 && localY>-0.25 && localY<p.h+0.35 && Math.abs(localZ)<0.55){
+      p.health=Math.max(0,p.health-amt); p.burning=0.7; n++; if(!houseSnapLocked){ snapshotHouse(); houseSnapLocked=true; } }
+  }
+  if(n) refreshIvyVisuals();
+  return n;
+}
+function updateIvy(dt){
+  let dirty=false;
+  for(const p of ivyPatches){ if(p.burning>0){ p.burning=Math.max(0,p.burning-dt); dirty=true; } }
+  if(dirty) refreshIvyVisuals();
+}
+
+const TOTAL_W=surfaces.reduce((a,s)=>a+s.totalW,0);
 const ROOF_TH=Math.atan2(RISE,D/2), ROOF_L=Math.hypot(RISE,D/2)+0.7, ROOF_RW=W+1.0, ROOF_T=0.18;
 const ROOF_SPAN=ROOF_L*Math.cos(ROOF_TH), ROOF_SLOPE=Math.tan(ROOF_TH);
-let roofGone=false, houseRuined=false, houseIntegrity=1;
 function roofY(x,z){
   if(roofGone||houseRuined) return null;
   const lx=x-HX, lz=z-HZ;
-  if(Math.abs(lx)>ROOF_RW*0.5-0.05 || Math.abs(lz)>ROOF_SPAN) return null;
-  return PAD_H+WH+RISE+ROOF_T - Math.abs(lz)*ROOF_SLOPE;
+  const by=balconyY(x,z); // balcony is also vault/stand
+  if(Math.abs(lx)>ROOF_RW*0.5-0.05 || Math.abs(lz)>ROOF_SPAN) return by;
+  const y=PAD_H+WH+RISE+ROOF_T - Math.abs(lz)*ROOF_SLOPE;
+  return by!=null?Math.max(y,by):y;
 }
 
 // ---------- particles ----------
@@ -885,6 +1073,336 @@ function makeBall(){
 }
 const BALL_OFF=new V3(0.52,0.2,-1.55);
 
+// ---------- cel-lab toon fire (banded ramp + simplex displace + flicker) ----------
+const CEL_NOISE=`
+vec3 mod289v3(vec3 x){return x-floor(x*(1./289.))*289.;}
+vec4 mod289v4(vec4 x){return x-floor(x*(1./289.))*289.;}
+vec4 permute(vec4 x){return mod289v4(((x*34.)+1.)*x);}
+vec4 taylorInvSqrt(vec4 r){return 1.79284291400159-.85373472095314*r;}
+float snoise(vec3 v){
+  const vec2 C=vec2(1./6.,1./3.); const vec4 D=vec4(0.,.5,1.,2.);
+  vec3 i=floor(v+dot(v,C.yyy)); vec3 x0=v-i+dot(i,C.xxx);
+  vec3 g=step(x0.yzx,x0.xyz); vec3 l=1.-g; vec3 i1=min(g,l.zxy); vec3 i2=max(g,l.zxy);
+  vec3 x1=x0-i1+C.xxx; vec3 x2=x0-i2+C.yyy; vec3 x3=x0-D.yyy;
+  i=mod289v3(i);
+  vec4 p=permute(permute(permute(i.z+vec4(0.,i1.z,i2.z,1.))+i.y+vec4(0.,i1.y,i2.y,1.))+i.x+vec4(0.,i1.x,i2.x,1.));
+  float n_=1./7.; vec3 ns=n_*D.wyz-D.xzx;
+  vec4 j=p-49.*floor(p*ns.z*ns.z); vec4 x_=floor(j*ns.z); vec4 y_=floor(j-7.*x_);
+  vec4 x=x_*ns.x+ns.yyyy; vec4 y=y_*ns.x+ns.yyyy; vec4 h=1.-abs(x)-abs(y);
+  vec4 b0=vec4(x.xy,y.xy); vec4 b1=vec4(x.zw,y.zw);
+  vec4 s0=floor(b0)*2.+1.; vec4 s1=floor(b1)*2.+1.; vec4 sh=-step(h,vec4(0.));
+  vec4 a0=b0.xzyw+s0.xzyw*sh.xxyy; vec4 a1=b1.xzyw+s1.xzyw*sh.zzww;
+  vec3 p0=vec3(a0.xy,h.x); vec3 p1=vec3(a0.zw,h.y); vec3 p2=vec3(a1.xy,h.z); vec3 p3=vec3(a1.zw,h.w);
+  vec4 norm=taylorInvSqrt(vec4(dot(p0,p0),dot(p1,p1),dot(p2,p2),dot(p3,p3)));
+  p0*=norm.x;p1*=norm.y;p2*=norm.z;p3*=norm.w;
+  vec4 m=max(.6-vec4(dot(x0,x0),dot(x1,x1),dot(x2,x2),dot(x3,x3)),0.); m=m*m;
+  return 42.*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));
+}
+`;
+const flameVS=CEL_NOISE+`
+attribute float aPhase,aHeat;
+uniform float uTime,uDispAmp,uTaper,uFlicker,uShape;
+varying float vDist; varying vec3 vN; varying vec3 vV; varying vec3 vP; varying float vHeat; varying float vY;
+void main(){
+#ifdef USE_INSTANCING
+  float ph=instanceMatrix[3].x*0.31+instanceMatrix[3].z*0.17+instanceMatrix[3].y*0.13;
+  float heat=1.0;
+#else
+  float ph=aPhase; float heat=max(aHeat,0.8);
+#endif
+  vec3 n=normalize(normal);
+  vec3 flow=position*2.4+vec3(0.,-uTime*1.8+ph,ph*0.7);
+  float d=snoise(flow)*0.55+snoise(flow*2.1+vec3(3.1,0.,1.7))*0.28+snoise(flow*4.0+vec3(0.,5.,2.))*0.12;
+  d*=uDispAmp*(0.88+0.12*sin(uTime*20.0+ph*6.28))*heat;
+  float h=uShape>0.5?clamp(position.y*0.5+0.5,0.0,1.0):clamp(position.y,0.0,1.0);
+  float taper=mix(1.0, 1.15-h*0.85, uTaper);
+  vec3 p=position+n*d; p.xy*=taper; p.z*=taper;
+  p.x+=snoise(flow+vec3(9.,uTime,0.))*uFlicker*0.14*h;
+  p.z+=snoise(flow+vec3(0.,uTime,8.))*uFlicker*0.14*h;
+#ifdef USE_INSTANCING
+  vec4 wp=modelMatrix*instanceMatrix*vec4(p,1.0);
+  vec4 mv=viewMatrix*wp;
+  mat3 im=mat3(instanceMatrix);
+  vN=normalize(normalMatrix*im*n);
+#else
+  vec4 mv=modelViewMatrix*vec4(p,1.0);
+  vN=normalize(normalMatrix*n);
+#endif
+  vV=-mv.xyz; vP=position; vDist=d; vHeat=heat; vY=h;
+  gl_Position=projectionMatrix*mv;
+}`;
+const flameFS=`
+uniform float uTime,uAlpha,uShape;
+varying float vDist; varying vec3 vN; varying vec3 vV; varying vec3 vP; varying float vHeat; varying float vY;
+void main(){
+  float rad=length(vP);
+  float axis=1.0-clamp(length(vP.xz)/(0.12+(1.0-vY)*0.32),0.0,1.0);
+  float nse=snoise(vP*2.4+vec3(0.,-uTime*1.5,0.))*0.5+snoise(vP*5.0+vec3(1.7,-uTime*2.1,0.8))*0.25;
+  vec3 Ntmp=normalize(vN); vec3 Vtmp=normalize(vV);
+  float facing=max(dot(Ntmp,Vtmp),0.0);
+  float t;
+  if(uShape>0.5) t=clamp(0.38 + nse*0.55 + facing*0.28, 0.0, 1.0);
+  else t=clamp(axis*0.55 + (1.0-vY)*0.2 + nse*0.28 + 0.28, 0.0, 1.0);
+  t=clamp(t,0.0,1.0);
+  // hard cel bands: dark rim only at the very edge, then red / orange / yellow / white
+  vec3 col=vec3(0.28,0.05,0.02);
+  col=mix(col, vec3(0.95,0.16,0.02), step(0.14,t));
+  col=mix(col, vec3(1.00,0.42,0.05), step(0.30,t));
+  col=mix(col, vec3(1.00,0.68,0.10), step(0.46,t));
+  col=mix(col, vec3(1.00,0.90,0.28), step(0.64,t));
+  col=mix(col, vec3(1.00,0.98,0.72), step(0.82,t));
+  float flick=0.92+0.08*sin(uTime*22.0+vP.x*8.0);
+  col*=flick;
+  vec3 N=normalize(vN), V=normalize(vV);
+  float ndv=max(dot(N,V),0.0);
+  float rim=pow(1.0-ndv, 1.8);
+  col=mix(col, vec3(0.20,0.04,0.01), rim*0.35);
+  col+=vec3(1.0,0.75,0.25)*0.12;
+  float a=uAlpha;
+  if(uShape>0.5) a*=0.94;
+  else a*=smoothstep(0.0,0.04,vY)*smoothstep(1.06,0.78,vY);
+  if(a<0.04) discard;
+  gl_FragColor=vec4(col, clamp(a,0.0,0.97));
+}`;
+// flameFS uses snoise — prepend noise
+const flameFSFull=CEL_NOISE+flameFS;
+const flameOutlineVS=CEL_NOISE+`
+attribute float aPhase,aHeat;
+uniform float uTime,uDispAmp,uTaper,uFlicker,uOut,uShape;
+varying float vY;
+void main(){
+#ifdef USE_INSTANCING
+  float ph=instanceMatrix[3].x*0.31+instanceMatrix[3].z*0.17+instanceMatrix[3].y*0.13;
+  float heat=1.0;
+#else
+  float ph=aPhase; float heat=max(aHeat,0.8);
+#endif
+  vec3 n=normalize(normal);
+  vec3 flow=position*2.4+vec3(0.,-uTime*1.8+ph,ph*0.7);
+  float d=snoise(flow)*0.55+snoise(flow*2.1+vec3(3.1,0.,1.7))*0.28;
+  d*=uDispAmp*(0.88+0.12*sin(uTime*20.0+ph*6.28))*heat;
+  float h=uShape>0.5?clamp(position.y*0.5+0.5,0.0,1.0):clamp(position.y,0.0,1.0);
+  float taper=mix(1.0, 1.15-h*0.85, uTaper);
+  vec3 p=position+n*(d+uOut); p.xy*=taper; p.z*=taper;
+#ifdef USE_INSTANCING
+  vec4 mv=modelViewMatrix*instanceMatrix*vec4(p,1.0);
+#else
+  vec4 mv=modelViewMatrix*vec4(p,1.0);
+#endif
+  vY=h; gl_Position=projectionMatrix*mv;
+}`;
+const flameOutlineFS=`varying float vY; void main(){ float a=0.75*smoothstep(0.0,0.04,vY)*smoothstep(1.0,0.8,vY); gl_FragColor=vec4(0.10,0.02,0.01,a); }`;
+
+function makeFlameGeo(){
+  const pts=[];
+  for(let i=0;i<=12;i++){ const t=i/12; const r=t<0.12? (t/0.12)*0.30 : Math.sin((1.0-t)*Math.PI*0.5)*0.34*(1.0-t*0.15); pts.push(new THREE.Vector2(Math.max(0.012,r), t)); }
+  return new THREE.LatheGeometry(pts, 8);
+}
+function makeToonFireMat(opts={}){
+  const u={uTime:timeU, uDispAmp:{value:opts.disp??0.22}, uTaper:{value:opts.taper??1}, uFlicker:{value:opts.flick??1}, uAlpha:{value:opts.alpha??0.95}, uOut:{value:opts.out??0.022}, uShape:{value:opts.shape??0}};
+  const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:u,vertexShader:flameVS,fragmentShader:flameFSFull});
+  const out=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.BackSide,uniforms:u,vertexShader:flameOutlineVS,fragmentShader:flameOutlineFS});
+  return {mat,out,u};
+}
+
+// instanced world flames + smoke puffs
+const FLAME_CAP=LOW?28:72;
+const SMOKE_CAP=LOW?16:40;
+const flameGeo=makeFlameGeo();
+const flameMats=makeToonFireMat({disp:0.24,taper:1,flick:1});
+const flameIM=new THREE.InstancedMesh(flameGeo, flameMats.mat, FLAME_CAP);
+const flameOM=new THREE.InstancedMesh(flameGeo, flameMats.out, FLAME_CAP);
+const flamePhase=new Float32Array(FLAME_CAP), flameHeat=new Float32Array(FLAME_CAP);
+flameIM.geometry.setAttribute('aPhase', new THREE.InstancedBufferAttribute(flamePhase,1));
+flameIM.geometry.setAttribute('aHeat', new THREE.InstancedBufferAttribute(flameHeat,1));
+flameOM.geometry.setAttribute('aPhase', new THREE.InstancedBufferAttribute(flamePhase,1));
+flameOM.geometry.setAttribute('aHeat', new THREE.InstancedBufferAttribute(flameHeat,1));
+for(const m of [flameIM,flameOM]){ m.frustumCulled=false; m.count=0; m.renderOrder=6; m.castShadow=false; scene.add(m); }
+flameOM.renderOrder=5;
+const _fM=new THREE.Matrix4(), _fQ=new THREE.Quaternion(), _fP=new V3(), _fS=new V3(), _fUp=new V3(0,1,0);
+
+const smokeVS=`
+attribute float aPhase,aHeat;
+uniform float uTime;
+varying float vA; varying vec2 vUv; varying float vNse;
+void main(){
+  vUv=uv;
+  float ph=aPhase; float life=aHeat;
+  vec3 p=position;
+#ifdef USE_INSTANCING
+  vec4 mv=modelViewMatrix*instanceMatrix*vec4(p,1.0);
+#else
+  vec4 mv=modelViewMatrix*vec4(p,1.0);
+#endif
+  vA=life; vNse=ph;
+  gl_Position=projectionMatrix*mv;
+}`;
+const smokeFS=`
+varying float vA; varying vec2 vUv; varying float vNse;
+void main(){
+  vec2 c=vUv-0.5; float r=length(c);
+  float blob=smoothstep(0.5,0.22,r);
+  float bands=step(0.32,blob)*0.35+step(0.55,blob)*0.35+step(0.8,blob)*0.3;
+  vec3 col=mix(vec3(0.22,0.18,0.16), vec3(0.45,0.40,0.36), bands);
+  float a=vA*blob*0.55;
+  if(a<0.03) discard;
+  gl_FragColor=vec4(col,a);
+}`;
+const smokeGeo=new THREE.SphereGeometry(0.5, 8, 6);
+const smokeMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:timeU},vertexShader:smokeVS,fragmentShader:smokeFS});
+const smokeIM=new THREE.InstancedMesh(smokeGeo, smokeMat, SMOKE_CAP);
+const smokePhase=new Float32Array(SMOKE_CAP), smokeHeat=new Float32Array(SMOKE_CAP);
+smokeIM.geometry.setAttribute('aPhase', new THREE.InstancedBufferAttribute(smokePhase,1));
+smokeIM.geometry.setAttribute('aHeat', new THREE.InstancedBufferAttribute(smokeHeat,1));
+smokeIM.frustumCulled=false; smokeIM.count=0; smokeIM.renderOrder=5; scene.add(smokeIM);
+const smokeSlots=Array.from({length:SMOKE_CAP},(_,i)=>({used:false,x:0,y:0,z:0,vx:0,vy:0,vz:0,life:0,max:0,s:1,ph:i*1.7}));
+
+function placeFlameInstance(i,x,y,z,sx,sy,sz,yaw,phase,heat){
+  _fQ.setFromAxisAngle(_fUp,yaw); _fP.set(x,y,z); _fS.set(sx,sy,sz);
+  _fM.compose(_fP,_fQ,_fS);
+  flameIM.setMatrixAt(i,_fM); flameOM.setMatrixAt(i,_fM);
+  flamePhase[i]=phase; flameHeat[i]=heat;
+}
+function updateToonFire(dt){
+  // world flames for each fire + lit campfire
+  let n=0;
+  const per=LOW?3:5;
+  const list=[];
+  for(const f of (typeof fires!=='undefined'?fires:[])){
+    const heat=Math.max(0.35,f.heat||0.7);
+    const base=f.pos.clone?f.pos.clone():new V3(f.pos.x,f.pos.y,f.pos.z);
+    if(f.kind==='surf'){ const ox=base.x-HX, oz=base.z-HZ; const ol=Math.hypot(ox,oz)||1; base.x+=ox/ol*0.38; base.z+=oz/ol*0.38; base.y+=0.05; }
+    const tall=f.kind==='palm'?(f.palm?Math.max(2.2,f.palm.H*0.7):2.4):1.55;
+    list.push({x:base.x,y:base.y-(f.kind==='palm'?0.2:0.15),z:base.z,heat,tall,kind:f.kind,w:f.kind==='palm'?1.0:0.7,id:f});
+  }
+  if(typeof campfire!=='undefined' && campfire.lit){ list.push({x:campfire.pos.x,y:campfire.pos.y+0.05,z:campfire.pos.z,heat:1,tall:1.05,kind:'camp',w:0.38,id:'camp'}); }
+  if(typeof ivyPatches!=='undefined'){ for(const p of ivyPatches){ if(p.health>0.05&&p.burning>0){ list.push({x:HX+p.pos.x,y:PAD_H+p.pos.y+p.h*0.35,z:HZ+p.pos.z,heat:0.8,tall:Math.min(1.5,0.5+p.h*0.25),kind:'ivy',w:Math.min(1.2,p.w*0.4),id:p.name}); } } }
+  for(const src of list){
+    const k=Math.min(per, FLAME_CAP-n);
+    for(let j=0;j<k;j++){
+      const ph=(src.kind==='camp'?2.1:src.x*0.3+src.z*0.17)+j*1.73;
+      const rise=((timeU.value*0.7+ph)%1.0);
+      const flick=0.88+0.12*Math.sin(timeU.value*16+ph*5);
+      const yaw=ph*1.4+Math.sin(timeU.value*3+ph)*0.35;
+      const ox=Math.cos(ph*2.2+timeU.value*0.6)*src.w*0.5, oz=Math.sin(ph*1.7+timeU.value*0.5)*src.w*0.5;
+      const yOff=src.kind==='palm'? (j/Math.max(1,k-1))*src.tall*0.85 : rise*0.12;
+      const sy=(0.9+0.55*src.heat)* (src.kind==='palm'?src.tall*0.55:src.tall) *flick;
+      const sx=(0.42+0.2*src.heat)*flick*(src.kind==='palm'?1.05:1);
+      placeFlameInstance(n, src.x+ox, src.y+yOff, src.z+oz, sx, sy, sx, yaw, ph, src.heat);
+      n++;
+    }
+  }
+  flameIM.count=n; flameOM.count=n;
+  flameIM.instanceMatrix.needsUpdate=true; flameOM.instanceMatrix.needsUpdate=true;
+  flameIM.geometry.attributes.aPhase.needsUpdate=true; flameIM.geometry.attributes.aHeat.needsUpdate=true;
+  flameOM.geometry.attributes.aPhase.needsUpdate=true; flameOM.geometry.attributes.aHeat.needsUpdate=true;
+
+  // smoke puffs: recycle slots above fire sources
+  let want=list.length*(LOW?1:2);
+  for(const sl of smokeSlots){
+    if(!sl.used) continue;
+    sl.life-=dt; sl.x+=sl.vx*dt; sl.y+=sl.vy*dt; sl.z+=sl.vz*dt; sl.s+=dt*0.35; sl.vy+=dt*0.15;
+    if(sl.life<=0) sl.used=false;
+  }
+  if(list.length){
+    const emit=LOW?0.35:0.7;
+    if(rand()<emit){
+      const src=list[Math.floor(rand()*list.length)];
+      const sl=smokeSlots.find(q=>!q.used);
+      if(sl){ sl.used=true; sl.x=src.x+rr(-0.25,0.25); sl.y=src.y+src.tall*0.4; sl.z=src.z+rr(-0.25,0.25);
+        sl.vx=rr(-0.15,0.15); sl.vy=rr(0.4,0.9); sl.vz=rr(-0.15,0.15); sl.life=sl.max=rr(0.8,1.6); sl.s=rr(0.35,0.6); sl.ph=rand()*6; }
+    }
+  }
+  let sn=0;
+  for(const sl of smokeSlots){
+    if(!sl.used||sn>=SMOKE_CAP) continue;
+    const t=sl.life/sl.max; const sc=sl.s*(0.7+0.6*(1-t));
+    _fQ.identity(); _fP.set(sl.x,sl.y,sl.z); _fS.set(sc,sc*0.7,sc);
+    _fM.compose(_fP,_fQ,_fS); smokeIM.setMatrixAt(sn,_fM);
+    smokePhase[sn]=sl.ph; smokeHeat[sn]=Math.min(1,t*1.4)*0.9;
+    sn++;
+  }
+  smokeIM.count=sn; smokeIM.instanceMatrix.needsUpdate=true;
+  smokeIM.geometry.attributes.aPhase.needsUpdate=true; smokeIM.geometry.attributes.aHeat.needsUpdate=true;
+}
+
+// held fireball (cel-displaced sphere, not the water ball)
+function makeFireball(){
+  const geo=new THREE.IcosahedronGeometry(1, 4);
+  const mats=makeToonFireMat({disp:0.38,taper:0.2,flick:1.15,alpha:0.97,out:0.028,shape:1});
+  // non-instanced: give dummy attributes
+  const ph=new Float32Array(geo.attributes.position.count); const ht=new Float32Array(geo.attributes.position.count); ht.fill(1);
+  geo.setAttribute('aPhase', new THREE.BufferAttribute(ph,1));
+  geo.setAttribute('aHeat', new THREE.BufferAttribute(ht,1));
+  const g=new THREE.Group();
+  const out=new THREE.Mesh(geo, mats.out); out.renderOrder=7;
+  const m=new THREE.Mesh(geo, mats.mat); m.renderOrder=8;
+  g.add(out,m); g.visible=false; scene.add(g);
+  return {group:g,u:mats.u};
+}
+
+// thin rising flamethrower plume (NOT the water tube)
+function makeFirePlume(){
+  const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,
+    uniforms:{uTime:timeU,uLen:{value:5},uAlpha:{value:1}},
+    vertexShader:CEL_NOISE+`
+      uniform float uTime,uLen; varying vec2 vUv; varying vec3 vN; varying vec3 vV; varying float vRad;
+      void main(){
+        vUv=uv;
+        vec3 p=position;
+        float along=uv.x, around=uv.y;
+        float n=snoise(vec3(along*3.0, around*6.28, uTime*2.2))*0.5+snoise(vec3(along*7.0,uTime*3.0,around*4.0))*0.25;
+        // thin plume, slightly thicker mid, displace outward + upward lick
+        p += normal * n * 0.07;
+        vec4 mv=modelViewMatrix*vec4(p,1.0);
+        vN=normalize(normalMatrix*normal); vV=-mv.xyz; vRad=n;
+        gl_Position=projectionMatrix*mv;
+      }`,
+    fragmentShader:CEL_NOISE+`
+      uniform float uTime,uLen,uAlpha; varying vec2 vUv; varying vec3 vN; varying vec3 vV; varying float vRad;
+      void main(){
+        float along=vUv.x;
+        float flow=fract(along*0.9 - uTime*2.0);
+        float n=snoise(vec3(along*4.0, uTime*2.2, vUv.y*5.0))*0.16;
+        float facing=max(dot(normalize(vN),normalize(vV)),0.0);
+        float t=clamp(facing*0.75 + (1.0-along)*0.12 + n + 0.22, 0.0, 1.0);
+        vec3 col=vec3(0.28,0.05,0.02);
+        col=mix(col, vec3(0.95,0.16,0.02), step(0.14,t));
+        col=mix(col, vec3(1.00,0.42,0.05), step(0.30,t));
+        col=mix(col, vec3(1.00,0.68,0.10), step(0.46,t));
+        col=mix(col, vec3(1.00,0.90,0.28), step(0.64,t));
+        col=mix(col, vec3(1.00,0.98,0.78), step(0.82,t));
+        float rim=pow(1.0-facing, 1.6);
+        col=mix(col, vec3(0.16,0.03,0.01), rim*0.3);
+        float a=uAlpha*(0.62+0.38*facing);
+        a*=smoothstep(0.0,0.03,along)*smoothstep(1.0,0.82,along);
+        if(a<0.03) discard;
+        gl_FragColor=vec4(col, clamp(a,0.0,0.95));
+      }`});
+  const tube=new Tube(mat, 28, 8);
+  tube.mesh.renderOrder=7;
+  // dark outline tube, slightly thicker, updated together
+  const outMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.BackSide,
+    uniforms:{uTime:timeU,uLen:{value:5},uAlpha:{value:0.85}},
+    vertexShader:`varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+    fragmentShader:`varying vec2 vUv; void main(){
+      float rad=abs(vUv.y-0.5)*2.0; float along=vUv.x;
+      float a=0.8*smoothstep(0.0,0.05,along)*smoothstep(1.0,0.7,along)*smoothstep(1.0,0.35,rad);
+      gl_FragColor=vec4(0.12,0.03,0.02,a);
+    }`});
+  const outline=new Tube(outMat, 28, 8);
+  outline.mesh.renderOrder=6;
+  return {tube, outline, mat};
+}
+function updateFirePlume(pl, fn, radFn){
+  pl.tube.update(fn, radFn);
+  pl.outline.update(fn, t=>radFn(t)*1.12+0.005);
+  pl.tube.mesh.visible=true; pl.outline.mesh.visible=true;
+}
+function hideFirePlume(pl){ if(!pl) return; pl.tube.mesh.visible=false; pl.outline.mesh.visible=false; }
+
+
+
 // ---------- wand (view model in its own scene, drawn on top) ----------
 const viewScene=new THREE.Scene(); const viewCam=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,0.01,10);
 viewScene.add(new THREE.HemisphereLight(0xdff4ff,0xffe2b0,1.3)); { const dl=new THREE.DirectionalLight(0xffffff,2.0); dl.position.set(-0.4,1,0.6); viewScene.add(dl); }
@@ -948,11 +1466,10 @@ function chime(notes,vol=0.18){ const ctx=audio.ctx; if(!ctx||!audio.master) ret
 // ---------- SPELLS & GRIMOIRES (data-driven) ----------
 const SPELLS={ wash:{name:'Wash',icon:'🌊'}, levitate:{name:'Levitate',icon:'🪶'}, fire:{name:'Fire',icon:'🔥'}, time:{name:'Time',icon:'⏳'} };
 const unlockedSpells=['wash','levitate'];
-let doorOpen=false, doorAnim=0, hasFlint=false;
 const GRIMOIRES=[
   { id:'fire', title:'Grimoire of Fire', spell:'fire', color:0xff5a2a,
-    local:new V3(2.2,FLOOR+1.42,-1.55), available:()=>doorOpen||houseRuined,
-    learnText:'📖 You learned FIRE! Strike a spark with flint and steel, grow a fireball, then shoot a flame jet. It never runs out — but you need flint and steel first.' },
+    worldPos:new V3(7.6,0,53.4), available:()=>true,
+    learnText:'📖 You learned FIRE! Strike a spark with flint and steel, grow a fireball, then shoot a flame jet. It never runs out — but you need flint and steel first. Burn the ivy off the tourist centre before you can wash it.' },
   { id:'time', title:'Grimoire of Time', spell:'time', color:0x3ec7ff,
     worldPos:new V3(-16.8,0,22.4), available:()=>true,
     learnText:'📖 You learned TIME! One spell, two modes — switch Rewind and Fast Forward with the nozzle button. Rewind undoes fire, cuts, and throws. Fast Forward grows a planted coconut into a palm. Both cost mana.' },
@@ -1030,9 +1547,9 @@ for(const [x,z] of [[-9.2,43.2],[10.4,44.6],[-1.5,50.5],[4.5,51]]) addProp('coco
 const heavyBoulder=addProp('boulder',-7.0,48.5);
 addProp('log',8.5,50.5);
 for(const [x,z] of [[8.2,47.2],[-5.4,49.6],[12.4,49.0],[-12.5,46.8],[1.8,55.0]]) addProp('stone',x,z);
-addProp('pot',HX+0.6,HZ-2.2); addProp('books',HX+IW-0.9,HZ+0.3);
+addProp('pot',HX+2.55,HZ+2.05); addProp('books',HX+0.55,HZ+0.85);
 for(const [x,z] of [[16.8,52.2],[14.6,53.5],[18.1,51.0]]) addProp('fish',x,z);
-addProp('meat',HX-0.8,HZ-1.8,0.15);
+addProp('meat',HX+2.7,HZ+1.45,0.95);
 function setPropGlow(pr,v){ pr.glow=v; for(const {m,base} of pr.mats){ m.emissive.copy(base).lerp(new THREE.Color(0x9b6bff),Math.min(1,v)*0.7); } }
 
 // ---------- AVATARS ----------
@@ -1276,7 +1793,7 @@ const campfire={pos:CAMP_POS,logs:0,need:3,lit:false,pot:null,water:0,ings:[],co
   const pit=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.62,0.08,10),toon(0x2a241c)); pit.position.y=0.02; g.add(pit);
   const woodG=new THREE.Group(); g.add(woodG);
   const flames=new THREE.Group(); flames.visible=false; g.add(flames);
-  for(let i=0;i<3;i++){ const f=new THREE.Mesh(new THREE.ConeGeometry(0.18-i*0.03,0.55+i*0.12,6), new THREE.MeshBasicMaterial({color:i?0xff9a2a:0xff5518,transparent:true,opacity:0.88,depthWrite:false})); f.position.y=0.3+i*0.04; flames.add(f); }
+  // old cone flames removed — lit campfire is drawn by the toon flame pool
   const potSeat=new THREE.Group(); potSeat.visible=false; potSeat.position.y=0.55; g.add(potSeat);
   campfire.group=g; campfire.woodG=woodG; campfire.flames=flames; campfire.potSeat=potSeat;
 })();
@@ -1296,7 +1813,7 @@ function addLogToCamp(pr){
 function lightCamp(){
   if(campfire.lit) return true;
   if(campfire.logs<campfire.need) return false;
-  campfire.lit=true; campfire.flames.visible=true;
+  campfire.lit=true; if(campfire.flames) campfire.flames.visible=false;
   if(!window._firstCamp){ window._firstCamp=true; toast('🔥 Cooking fire is lit! Grill meat or fish, or set a bamboo pot to boil soup.'); }
   if(window.SFX&&SFX.ignite) SFX.ignite();
   return true;
@@ -1363,7 +1880,7 @@ function tryEat(p){
   return false;
 }
 function updateCampfire(dt){
-  if(campfire.lit&&campfire.flames){ const t=timeU.value; campfire.flames.children.forEach((f,i)=>{ f.scale.y=0.85+0.25*Math.sin(t*14+i); f.rotation.y+=dt*2; });
+  if(false&&campfire.lit&&campfire.flames){ const t=timeU.value; campfire.flames.children.forEach((f,i)=>{ f.scale.y=0.85+0.25*Math.sin(t*14+i); f.rotation.y+=dt*2; });
     if(rand()<0.6) spawn(campfire.pos.x+rr(-0.15,0.15),campfire.pos.y+0.4,campfire.pos.z+rr(-0.15,0.15),rr(-0.2,0.2),rr(0.8,2.2),rr(-0.2,0.2),rr(0.04,0.09),rr(0.3,0.6),1,rr(0.4,0.8),0.1,1,-0.2,1); }
   if(campfire.grill){ const pr=campfire.grill; pr.pos.set(campfire.pos.x,campfire.pos.y+0.45,campfire.pos.z); pr.vel.set(0,0,0);
     if(campfire.lit){ campfire.grillT+=dt; if(campfire.grillT>=4&&pr.kind==='fish'||campfire.grillT>=4&&pr.kind==='meat'){ const nk=pr.kind==='fish'?'cookedFish':'cookedMeat';
@@ -1439,7 +1956,7 @@ function doTime(p,tgt){
   else if(tgt.kind==='palm'){ restorePalm(tgt.pal); rewindBurst(new V3(tgt.pal.x,tgt.pal.h+2,tgt.pal.z)); }
   else if(tgt.kind==='ungrow'){ const pal=tgt.pal; const x=pal.x,z=pal.z; restorePalm(pal); pal.dead=true; applyPalmXform(pal); const pool=palmPools[pal.v]; if(pool) pool.free.push(pal.i);
     const ix=palmSpots.indexOf(pal); if(ix>=0) palmSpots.splice(ix,1); makeSapling(x,z); recountPalms(); rewindBurst(new V3(x,groundAt(x,z)+1,z)); }
-  else if(tgt.kind==='house'){ if(typeof resetHouse==='function') resetHouse(); rewindBurst(new V3(HX,PAD_H+2,HZ)); toast('⏪ Time rewinds — the house is restored.'); }
+  else if(tgt.kind==='house'){ if(typeof resetHouse==='function') resetHouse(); rewindBurst(new V3(HX,PAD_H+2,HZ)); toast('⏪ Time rewinds — the tourist centre is restored.'); }
   else if(tgt.kind==='surf'){ const s=tgt.surf; if(houseSnap){ const i=surfaces.indexOf(s); const sv=houseSnap.surfaces[i]; if(sv){ s.d.set(sv.d); s.data.set(sv.data); s.dirtyW=sv.dirtyW; s.done=sv.done; s.shine=sv.shine; s.heat=sv.heat; s.dirtyFlag=true; s.tex.needsUpdate=true; if(s.mat&&s.mat.userData.u) s.mat.userData.u.uBurn.value=sv.uBurn; } }
     for(let i=fires.length-1;i>=0;i--) if(fires[i].kind==='surf'&&fires[i].surf===s) fires.splice(i,1); rewindBurst(tgt.point||surfaceCenter(s)); }
   else if(tgt.kind==='prop') rewindProp(tgt.pr);
@@ -1594,9 +2111,9 @@ function makePlayer(i){
   const hud=$('phudT').content.firstElementChild.cloneNode(true); $('hud').appendChild(hud);
   const q=sel=>hud.querySelector(sel);
   const avatar=makeAvatar(i===0?0x4f6fe0:0xff8a3d,i===0?0x7c4ddb:0x2fb36b,'P'+(i+1),i===0?'#4f6fe0':'#ff8a3d'); setLayer(avatar,1+i);
-  const b=makeBall();
+  const b=makeBall(); const fb=makeFireball(); const fp=makeFirePlume();
   const p={i,cam,hud,el:{cross:q('.cross'),target:q('.target'),wpct:q('.wpct'),wfill:q('.wfill'),spell:q('.spell'),noz:[...hud.querySelectorAll('.noz')],nozBox:q('.nozzles'),hint:q('.spellHint'),prompt:q('.prompt'),pl:q('.pl'),water:q('.waterPanel'),aim:q('.aimBadge'),buffs:q('.buffs')},
-    avatar,ball:b.group,ballU:b.u,drawTube:new Tube(tubeMat(-1),36,12),jetTubes:[0,1,2,3,4,5,6].map(()=>new Tube(tubeMat(1),24,8)),
+    avatar,ball:b.group,ballU:b.u,fireball:fb.group,fireballU:fb.u,firePlume:fp,drawTube:new Tube(tubeMat(-1),36,12),jetTubes:[0,1,2,3,4,5,6].map(()=>new Tube(tubeMat(1),24,8)),
     pos:new V3(5+i*1.6,0,49),vel:new V3(),yaw:0,pitch:-0.02,grounded:true,bob:0,water:0,fire:0,nozzle:0,nozRot:0,autoAim:false,mana:1,timeMode:0,timeLock:false,buffs:{},spell:'wash',ballPos:new V3(),ballR:0,ballInit:false,
     drawing:false,shooting:false,recoil:0,drawLean:0,shake:0,sprayHits:[],tip:new V3(),wandPos:new V3(),wandQuat:new THREE.Quaternion(),
     lev:{prop:null,dist:4,charge:0,cand:null},padIndex:null,padStyle:'x',active:i===0,promptT:0,dbg:{draw:false,shoot:false},
@@ -1687,7 +2204,7 @@ function pollPads(){
 function joinP2(idx,style){ P2.padIndex=idx; P2.padStyle=style; P2.active=true; P2.pos.copy(P1.pos).add(new V3(Math.cos(P1.yaw)*1.6,0,-Math.sin(P1.yaw)*1.6));
   if(groundAt(P2.pos.x,P2.pos.z)-P1.pos.y>0.4) P2.pos.copy(P1.pos); P2.pos.y=groundAt(P2.pos.x,P2.pos.z); P2.yaw=P1.yaw; P2.pitch=0; P2.ballInit=false; P2.vel.set(0,0,0);
   P2.avatar.visible=true; P2.hud.style.display='block'; setSplit(true); toast('🎮 Player 2 joined! Press '+(style==='n'?'+':'Start')+' again to leave'); chime([660,880],0.1); }
-function leaveP2(){ releaseLev(P2); P2.active=false; P2.padIndex=null; P2.avatar.visible=false; P2.ball.visible=false; P2.hud.style.display='none'; P2.drawTube.mesh.visible=false; P2.jetTubes.forEach(t=>t.mesh.visible=false); P2.drawCurve.active=false; P2.hintSprite.visible=false; setSplit(false); toast('👋 Player 2 left'); }
+function leaveP2(){ releaseLev(P2); P2.active=false; P2.padIndex=null; P2.avatar.visible=false; P2.ball.visible=false; if(P2.fireball) P2.fireball.visible=false; hideFirePlume(P2.firePlume); P2.hud.style.display='none'; P2.drawTube.mesh.visible=false; P2.jetTubes.forEach(t=>t.mesh.visible=false); P2.drawCurve.active=false; P2.hintSprite.visible=false; setSplit(false); toast('👋 Player 2 left'); }
 function setSplit(on){ split=on; document.body.classList.toggle('split',on); onResize(); }
 
 function gatherInput(p,pads,dt){
@@ -1710,10 +2227,17 @@ function gatherInput(p,pads,dt){
 
 // ---------- movement & collision ----------
 const _f=new V3(), _r=new V3(), _mv=new V3();
+function floorStand(x,z,y){
+  let s=groundAt(x,z);
+  const by=typeof balconyY==='function'?balconyY(x,z):null; if(by!=null) s=Math.max(s,by);
+  for(const c of colliders){ if(!c.on||!c.stand) continue; if(x>c.x0&&x<c.x1&&z>c.z0&&z<c.z1 && y+0.45>=c.y1) s=Math.max(s,c.y1); }
+  return s;
+}
 function blockedAt(nx,nz,y,R){
   const ry=roofY(nx,nz), onRoof=ry!=null && y>ry-0.55;
   for(const c of colliders){ if(!c.on) continue;
-    if(onRoof && (c.tag.startsWith('wall')||c.tag==='lintel'||c.tag==='door')) continue;
+    if(onRoof && (c.tag.startsWith('wall')||c.tag==='lintel'||c.tag==='door'||c.tag==='ivyDoor')) continue;
+    if(c.stand && y+0.5>=c.y1) continue;
     if(y+1.7<c.y0||y>c.y1-0.05) continue;
     const qx=clamp(nx,c.x0,c.x1), qz=clamp(nz,c.z0,c.z1); if((nx-qx)**2+(nz-qz)**2<R*R) return true; }
   return false;
@@ -1727,7 +2251,7 @@ function movePlayer(p,inp,dt){
   const k=1-Math.exp(-(p.grounded?12:3)*dt); p.vel.x=lerp(p.vel.x,mv.x,k); p.vel.z=lerp(p.vel.z,mv.z,k);
   const R=0.3;
   const tryAxis=(dx,dz)=>{ if(dx===0&&dz===0) return; const nx=p.pos.x+dx, nz=p.pos.z+dz;
-    const ng=groundAt(nx,nz); const ryg=roofY(nx,nz); const standN=(p.onRoof&&ryg!=null)?Math.max(ng,ryg):ng; if(standN-p.pos.y>0.45) return false;
+    const standN=floorStand(nx,nz,p.pos.y); if(standN-p.pos.y>0.45) return false;
     if(terrainH(nx,nz)<-1.15){ showPrompt(p,'🌊 Too deep!',0.8); return false; }
     if(blockedAt(nx,nz,p.pos.y,R)) return false;
     for(const s of palmSpots){ const ddx=nx-s.x, ddz=nz-s.z; const d2=ddx*ddx+ddz*ddz; if(d2<(s.r+R)**2 && (p.pos.x-s.x)**2+(p.pos.z-s.z)**2>=d2) return false; }
@@ -1746,8 +2270,8 @@ function movePlayer(p,inp,dt){
     } else { p.vel.y=5.4; p.grounded=false; }
   }
   p.vel.y-=15*dt; p.pos.y+=p.vel.y*dt;
-  if(!houseRuined && insideHouse(p.pos.x,p.pos.z) && p.pos.y>PAD_H+WH-1.85){ p.pos.y=PAD_H+WH-1.85; p.vel.y=Math.min(p.vel.y,0); }
-  const g=groundAt(p.pos.x,p.pos.z); const ryNow=roofY(p.pos.x,p.pos.z);
+  if(!houseRuined){ for(const c of colliders){ if(!c.on||!c.ceil) continue; if(p.pos.x>c.x0&&p.pos.x<c.x1&&p.pos.z>c.z0&&p.pos.z<c.z1){ if(p.vel.y>0 && p.pos.y+1.65>c.y0 && p.pos.y<c.y0+0.25){ p.pos.y=c.y0-1.65; p.vel.y=0; } } } }
+  const g=floorStand(p.pos.x,p.pos.z,p.pos.y); const ryNow=roofY(p.pos.x,p.pos.z);
   let stand=g; if(ryNow!=null && p.vel.y<=2 && (p.onRoof||p.pos.y+0.25>=ryNow)) stand=Math.max(stand,ryNow);
   if(p.pos.y<=stand || (p.grounded && p.pos.y-stand<0.35 && p.vel.y<=0)){ p.pos.y=stand; p.vel.y=0; p.grounded=true; } else p.grounded=false;
   p.onRoof=ryNow!=null && p.grounded && Math.abs(p.pos.y-ryNow)<0.45;
@@ -1814,8 +2338,10 @@ function updatePlayer(p,inp,dt){
   const charge=p.spell==='fire'?p.fire:p.spell==='time'?p.mana:p.water;
   const tankS=p.spell==='wash'||(p.spell!=='fire'&&p.spell!=='time')?Math.sqrt(tankMul(p)):1;
   const targetR=charge>0.001||p.sparking?0.04+0.15*Math.cbrt(Math.max(charge,p.sparking?0.08:0))*tankS:0; p.ballR=lerp(p.ballR,targetR,1-Math.exp(-dt*10));
-  p.ball.visible=p.ballR>0.01; p.ball.position.copy(p.ballPos); p.ball.scale.setScalar(Math.max(p.ballR,0.001));
-  if(p.ballU.uFire) p.ballU.uFire.value=p.spell==='fire'?1:0;
+  const isFireSpell=p.spell==='fire';
+  p.ball.visible=!isFireSpell && p.ballR>0.01; p.ball.position.copy(p.ballPos); p.ball.scale.setScalar(Math.max(p.ballR,0.001));
+  if(p.ballU.uFire) p.ballU.uFire.value=0;
+  if(p.fireball){ p.fireball.visible=isFireSpell && p.ballR>0.01; p.fireball.position.copy(p.ballPos); const fr=Math.max(p.ballR,0.001); p.fireball.scale.set(fr*1.15, fr*1.45, fr*1.15); p.fireball.rotation.y+=dt*1.8; }
   // wand pose & tip
   p.drawLean=lerp(p.drawLean,p.drawing?1:0,1-Math.exp(-dt*8));
   p.wandPos.set(WAND_BASE.x+bobX*0.5-p.drawLean*0.05,WAND_BASE.y+bobY*0.5+p.drawLean*0.04-p.lev.charge*0.03,WAND_BASE.z+p.recoil*(0.025+0.008*Math.sin(timeU.value*60)));
@@ -1825,7 +2351,7 @@ function updatePlayer(p,inp,dt){
   // ---- draw water or fire ----
   const dc=p.drawCurve; p.drawing=false; dc.active=false; p.sparking=false;
   if(inp.draw && !p.lev.prop && p.spell==='fire'){
-    if(!unlockedSpells.includes('fire')){ showPrompt(p,'🔒 Find the Fire grimoire inside the house',0.35); p.sparkT=0; p.sparked=false; }
+    if(!unlockedSpells.includes('fire')){ showPrompt(p,'🔒 Find the Fire grimoire by the flint on the beach',0.35); p.sparkT=0; p.sparked=false; }
     else if(!hasFlint){ showPrompt(p,'⚡ You need a spark — find flint and steel',0.35); p.sparkT=0; p.sparked=false; }
     else if(p.fire<0.06 && !p.sparked){
       p.sparking=true; p.sparkT+=dt;
@@ -1835,7 +2361,7 @@ function updatePlayer(p,inp,dt){
       if(p.sparkT>=0.32){ p.sparked=true; p.fire=Math.max(p.fire,0.12); p.drawing=true; }
     } else {
       p.drawing=true; p.fire=Math.min(1,p.fire+dt*0.55);
-      for(let i=0;i<PERF.draw;i++) spawn(p.tip.x,p.tip.y,p.tip.z,(p.ballPos.x-p.tip.x)*2+rr(-0.4,0.4),(p.ballPos.y-p.tip.y)*2+rr(0.2,1.2),(p.ballPos.z-p.tip.z)*2+rr(-0.4,0.4),rr(0.04,0.09),rr(0.2,0.4),1,rr(0.45,0.85),0.08,0,-0.4,1);
+      for(let i=0;i<PERF.draw;i++) spawn(p.tip.x,p.tip.y,p.tip.z,(p.ballPos.x-p.tip.x)*2+rr(-0.4,0.4),(p.ballPos.y-p.tip.y)*2+rr(0.2,1.2),(p.ballPos.z-p.tip.z)*2+rr(-0.4,0.4),rr(0.03,0.07),rr(0.15,0.35),1,rr(0.55,0.95),0.2,2,-0.3,1);
       if(p.fire>=1 && rand()<0.05) showPrompt(p,'🔥 Fireball ready — it never runs out',0.8);
     }
   } else { p.sparkT=0; if(!inp.draw) p.sparked=false; }
@@ -1856,7 +2382,7 @@ function updatePlayer(p,inp,dt){
   }
   p.drawTube.mesh.visible=p.drawing;
   // ---- cast ----
-  for(const t of p.jetTubes) t.mesh.visible=false;
+  for(const t of p.jetTubes) t.mesh.visible=false; hideFirePlume(p.firePlume);
   p.shooting=false; let crossCls='', targetTxt='';
   if(p.spell==='wash'){
     const noz=NOZZLES[p.nozzle];
@@ -1886,9 +2412,9 @@ function updatePlayer(p,inp,dt){
     const want=inp.cast&&!p.drawing&&!p.sparking;
     const aim=castHouse(cam.position,camDir,30);
     if(aim&&aim.object.userData.surf){ const s=aim.object.userData.surf; const far=aim.distance>RANGE; const lit=(s.heat||0)>0.15||fires.some(f=>f.kind==='surf'&&f.surf===s); targetTxt=far?'⟶ too far':(lit?'🔥 '+s.name:s.name); crossCls=far?'far':'fire'; }
-    if(!unlockedSpells.includes('fire')){ if(want) showPrompt(p,'🔒 Find the Fire grimoire inside the house',0.3); }
+    if(!unlockedSpells.includes('fire')){ if(want) showPrompt(p,'🔒 Find the Fire grimoire by the flint on the beach',0.3); }
     else if(!hasFlint){ if(want) showPrompt(p,'⚡ You need a spark — find flint and steel',0.3); }
-    else if(want){ if(p.fire>0.05){ p.shooting=true; spray(p,NOZZLES[p.nozzle],dt,'fire'); } else showPrompt(p,'🔥 Hold '+btnLabel(p,'draw')+' to strike a spark and grow a fireball',0.3); }
+    else if(want){ if(p.fire>0.05){ p.shooting=true; spray(p,NOZZLES[0],dt,'fire'); } else showPrompt(p,'🔥 Hold '+btnLabel(p,'draw')+' to strike a spark and grow a fireball',0.3); }
     else if(!p.shooting) p.recoil=Math.max(0,p.recoil-dt*6);
   }
   // grimoire / flint proximity
@@ -1924,7 +2450,8 @@ function snapshotHouse(){
     meshes:[],
     books:GRIMOIRES.map(g=>({pos:g.group.position.clone(), vis:g.group.visible, scale:g.group.scale.clone(), world:g.world.clone(), fly:g.fly||0})),
     ruinVis:!!(ruinGroup&&ruinGroup.visible),
-    palms:palmSpots.map(q=>({v:q.v,i:q.i,dead:q.dead,cut:q.cut,heat:q.heat||0,burn:q.burn||0,burning:!!q.burning}))
+    palms:palmSpots.map(q=>({v:q.v,i:q.i,dead:q.dead,cut:q.cut,heat:q.heat||0,burn:q.burn||0,burning:!!q.burning})),
+    ivy:ivyPatches.map(p=>({health:p.health,burning:p.burning}))
   };
   house.traverse(o=>{ houseSnap.meshes.push({o, vis:o.visible, pos:o.position.clone(), quat:o.quaternion.clone(), sc:o.scale.clone()}); });
   return houseSnap;
@@ -1944,6 +2471,7 @@ function resetHouse(){
   // keep collected spells / flint / learned fire — only restore the book's pose if it was not collected
   houseSnap.books.forEach((b,i)=>{ const g=GRIMOIRES[i]; if(g.collected) return; g.group.visible=b.vis; g.group.position.copy(b.pos); g.group.scale.copy(b.scale||new V3(1,1,1)); g.world.copy(b.world); g.fly=b.fly; });
   if(houseSnap.palms){ for(const sv of houseSnap.palms){ const pal=palmSpots.find(q=>q.v===sv.v&&q.i===sv.i); if(!pal) continue; if(!sv.dead&&(pal.dead||pal.cut||pal.burn>0||pal.fallT>0)) restorePalm(pal); pal.heat=sv.heat; pal.burn=sv.burn; pal.burning=sv.burning; if(!pal.dead) tintPalm(pal,pal.burn||0); } }
+  if(houseSnap.ivy){ houseSnap.ivy.forEach((sv,i)=>{ if(ivyPatches[i]){ ivyPatches[i].health=sv.health; ivyPatches[i].burning=sv.burning; } }); refreshIvyVisuals(); }
   house.updateMatrixWorld(true);
 }
 
@@ -1973,7 +2501,8 @@ function collapseRoof(){
 function ruinHouse(){
   if(houseRuined) return;
   houseRuined=true; roofGone=true; houseIntegrity=0;
-  hideHousePart('roof'); hideHousePart('wall'); hideHousePart('interior'); hideHousePart('hull');
+  hideHousePart('roof'); hideHousePart('wall'); hideHousePart('interior'); hideHousePart('hull'); hideHousePart('ivy');
+  for(const p of ivyPatches) p.health=0; if(ivyDoorCollider) ivyDoorCollider.on=false; refreshIvyVisuals();
   for(const ch of house.children){ if(ch.userData.part!=='deck') ch.visible=false; }
   if(houseHull) houseHull.visible=false;
   if(doorPivot) doorPivot.visible=false;
@@ -1984,11 +2513,11 @@ function ruinHouse(){
   for(const s of surfaces){ s.heat=0; if(s.mat&&s.mat.userData.u) s.mat.userData.u.uBurn.value=0; }
   const g=ensureRuin(); g.visible=true;
   const c=new V3(HX,PAD_H+1.5,HZ); burst(c,PERF.burst*3,3.2,[1,0.35,0.05]); SFX.thud(1.2); SFX.ignite(); chime([196,147,110],0.14);
-  toast('🏚️ The beach house burned down!');
+  toast('🏚️ The tourist centre burned down!');
   // book survives in the ashes if not yet collected
   for(const grm of GRIMOIRES){ if(grm.collected||grm.worldPos) continue; grm.group.visible=true; grm.group.scale.setScalar(1);
     grm.world.set(HX+0.4, PAD_H+DECK_H+0.85, HZ-0.2); grm.group.position.copy(grm.world); }
-  for(const p of activePlayers()){ p.onRoof=false; p.shake=Math.max(p.shake,1); rumble(p,0.8,1,320); showPrompt(p,'🏚️ The house is in ruins — but you can still walk through the ashes',4); }
+  for(const p of activePlayers()){ p.onRoof=false; p.shake=Math.max(p.shake,1); rumble(p,0.8,1,320); showPrompt(p,'🏚️ The tourist centre is in ruins — but you can still walk through the ashes',4); }
 }
 
 function igniteSurf(s,uv,point,amt=0.5){
@@ -2056,10 +2585,7 @@ function updateFires(dt){
       const pal=f.palm; pal.heat=Math.max(pal.heat,f.heat); pal.burn=Math.min(1,(pal.burn||0)+dt*0.14); f.pos.set(pal.x,pal.h+pal.H*0.4,pal.z); tintPalm(pal,pal.burn);
       if(pal.burn>=1 && f.age>4.5){ fires.splice(i,1); palmToStump(pal); continue; }
     }
-    const nF=PERF.flame, nS=PERF.smoke;
-    for(let k=0;k<nF;k++){ const ox=rr(-0.45,0.45)*(f.kind==='palm'?1.3:0.9), h=f.kind==='palm'?rr(0,f.palm.H*0.85):rr(0,0.7);
-      spawn(f.pos.x+ox,f.pos.y+h,f.pos.z+rr(-0.45,0.45),rr(-0.3,0.3),rr(1.2,3.4),rr(-0.3,0.3),rr(0.12,0.3),rr(0.35,0.7),1,rr(0.35,0.85),0.05,0,-0.45,1.2); }
-    for(let k=0;k<nS;k++) spawn(f.pos.x+rr(-0.3,0.3),f.pos.y+0.55,f.pos.z+rr(-0.3,0.3),rr(-0.2,0.2),rr(0.6,1.6),rr(-0.2,0.2),rr(0.5,1.15),rr(0.8,1.7),0.25,0.22,0.2,1,-0.15,0.55);
+    // visuals: instanced toon flames + smoke (updateToonFire)
   }
   // spread
   if(fires.length && fires.length<PERF.maxFires){
@@ -2090,7 +2616,7 @@ function spray(p,noz,dt,mode='water'){
   const cam=p.cam; const isFire=mode==='fire';
   if(!isFire) p.water=Math.max(0,p.water-noz.use*dt);
   p.recoil=Math.min(1,p.recoil+dt*10);
-  const n=noz.rays; const origin=p.ballPos; let removedTotal=0; let anyHit=false;
+  const n=isFire?1:noz.rays; const origin=p.ballPos; let removedTotal=0; let anyHit=false;
   for(let r=0;r<n;r++){
     const ang=n===1?0:lerp(-noz.spread,noz.spread,r/(n-1));
     const axis=p.nozRot?_r.crossVectors(camDir,camUp).normalize():camUp;
@@ -2104,7 +2630,8 @@ function spray(p,noz,dt,mode='water'){
       else if(gh){ end=gh.point; hitDist=gh.dist; normal=new V3(0,1,0); } }
     if(hitObj && hitObj.userData.surf){ const s=hitObj.userData.surf; anyHit=true;
       const amt=noz.str*dt*(lockT?1.2:clamp(1.3-hitDist/RANGE,0.35,1))*(isFire?1:sprayMul(p));
-      if(isFire){ igniteSurf(s,hh.uv,end,dt*2.4); }
+      if(isFire){ if(end) burnIvyAt(end,dt*0.7); igniteSurf(s,hh.uv,end,dt*2.4); }
+      else if(ivyOnSurf(s)){ showPrompt(p,'🔥 Burn the ivy off before you can wash this',0.35); }
       else {
         const rad=noz.radius*(lockT?1.15:1);
         const prev=p.sprayHits[r];
@@ -2116,7 +2643,7 @@ function spray(p,noz,dt,mode='water'){
         douseAt(end, 4.2+noz.radius*2, dt*3.5);
       }
     } else p.sprayHits[r]=null;
-    if(isFire){ for(const pal of palmSpots){ if(pal.dead) continue; const oc=_t.set(pal.x,pal.h+pal.H*0.4,pal.z).sub(cam.position); const tc=oc.dot(dir); if(tc<0||tc>hitDist+1.3) continue; if(oc.lengthSq()-tc*tc<(1.15+pal.s)*(1.15+pal.s)) ignitePalm(pal,dt*2.0); } if(end) tryLightCampAt(end); }
+    if(isFire){ for(const pal of palmSpots){ if(pal.dead) continue; const oc=_t.set(pal.x,pal.h+pal.H*0.4,pal.z).sub(cam.position); const tc=oc.dot(dir); if(tc<0||tc>hitDist+1.3) continue; if(oc.lengthSq()-tc*tc<(1.15+pal.s)*(1.15+pal.s)) ignitePalm(pal,dt*2.0); } if(end){ tryLightCampAt(end); burnIvyAt(end,dt*0.7); } }
     else if(end){ douseAt(end, 4.5+noz.radius*2, dt*3.5); if(campfire.pot&&end.distanceTo(campfire.pos)<1.5) fillCampPot(dt*0.7);
       const abx=end.x-cam.position.x, aby=end.y-cam.position.y, abz=end.z-cam.position.z, ab2=abx*abx+aby*aby+abz*abz||1;
       for(let i=fires.length-1;i>=0;i--){ const f=fires[i]; const t=Math.max(0,Math.min(1,((f.pos.x-cam.position.x)*abx+(f.pos.y-cam.position.y)*aby+(f.pos.z-cam.position.z)*abz)/ab2));
@@ -2126,20 +2653,29 @@ function spray(p,noz,dt,mode='water'){
     removedTotal+=removed;
     for(const pr of props){ if(pr.holders.size) continue; const oc=_t.copy(pr.pos).sub(cam.position); const tc=oc.dot(dir); if(tc<0||tc>RANGE) continue; if(oc.lengthSq()-tc*tc<pr.r*pr.r){ const f=(pr.light?9:pr.heavy?0:2)*dt; pr.vel.addScaledVector(dir,f); if(pr.light) pr.vel.y+=f*0.4; } }
     const reached=!!end; if(!end){ end=cam.position.clone().addScaledVector(dir,RANGE); end.y-=0.6; }
-    const tube=p.jetTubes[r]; tube.mesh.visible=true; if(tube.mesh.material.uniforms.uFire) tube.mesh.material.uniforms.uFire.value=isFire?1:0;
-    const o2=origin.clone().addScaledVector(end.clone().sub(origin).normalize(),p.ballR*0.8); const len=o2.distanceTo(end); tube.mesh.material.uniforms.uLen.value=len;
-    const sag=isFire?-len*0.03:len*0.02; const ctrl=o2.clone().lerp(end,0.5); const r0=n===1?0.035:0.02, r1=n===1?(isFire?0.12:0.1):0.07;
-    tube.update((t,out)=>{ bez(o2,ctrl,end,t,out); out.y-=Math.sin(t*Math.PI)*sag; out.addScaledVector(camUp,Math.sin(t*20-timeU.value*35)*0.012*t); }, t=>lerp(r0,r1,t));
+    const o2=origin.clone().addScaledVector(end.clone().sub(origin).normalize(),p.ballR*0.8); const len=Math.max(0.05,o2.distanceTo(end));
     const dvec=end.clone().sub(o2).normalize();
-    const pr=isFire?1:0.75, pg=isFire?rr(0.35,0.8):0.95, pb=isFire?0.08:1;
-    for(let k=0;k<(n===1?PERF.jet:Math.ceil(PERF.jet/2));k++){ const t=rand(); const q=o2.clone().lerp(end,t); spawn(q.x,q.y,q.z,dvec.x*12+rr(-0.6,0.6),dvec.y*12+rr(-0.6,0.6)+(isFire?1.2:0),dvec.z*12+rr(-0.6,0.6),rr(0.03,0.07),rr(0.08,0.2),pr,pg,pb,0,isFire?-0.5:0.4,0); }
-    if(reached){ const dirtAmt=clamp(removed*3,0,1); const cr=isFire?1:lerp(0.85,0.42,dirtAmt), cg=isFire?rr(0.4,0.75):lerp(0.96,0.33,dirtAmt), cb=isFire?0.08:lerp(1.0,0.2,dirtAmt);
-      const tdir=new V3().crossVectors(normal,new V3(0,1,0)); if(tdir.lengthSq()<0.01) tdir.set(1,0,0); tdir.normalize(); const bdir=new V3().crossVectors(normal,tdir);
-      const nsp=n===1?PERF.splash:Math.ceil(PERF.splash/2.5);
-      for(let k=0;k<nsp;k++){ const a=rand()*6.28, sp=rr(1.5,4.5); const v=normal.clone().multiplyScalar(rr(1.0,3.5)).addScaledVector(tdir,Math.cos(a)*sp).addScaledVector(bdir,Math.sin(a)*sp).addScaledVector(dvec,-0.5);
-        spawn(end.x+normal.x*0.05,end.y+normal.y*0.05,end.z+normal.z*0.05,v.x,v.y+(isFire?1:0),v.z,rr(0.04,0.1),rr(0.35,0.8),cr,cg,cb,0,isFire?-0.3:1,0.5); }
-      if(!isFire && rand()<(n===1?0.6:0.3)) spawn(end.x+normal.x*0.2,end.y+normal.y*0.2,end.z+normal.z*0.2,normal.x*0.6+rr(-0.3,0.3),rr(0.2,0.7),normal.z*0.6+rr(-0.3,0.3),rr(0.45,0.9),rr(0.5,0.9),0.92,0.98,1,1,-0.03,1.2);
-    } else for(let k=0;k<2;k++) spawn(end.x,end.y,end.z,dvec.x*8+rr(-1,1),dvec.y*8+rr(-1,1),dvec.z*8+rr(-1,1),rr(0.04,0.08),rr(0.6,1.0),pr,pg,pb,0,isFire?-0.2:1,0.3);
+    if(isFire){
+      if(r===0){ const ctrl=o2.clone().lerp(end,0.5); ctrl.y+=len*0.16;
+        p.firePlume.mat.uniforms.uLen.value=len;
+        updateFirePlume(p.firePlume,(t,out)=>{ bez(o2,ctrl,end,t,out); out.y+=Math.sin(t*Math.PI)*len*0.10; out.addScaledVector(camUp,Math.sin(t*14-timeU.value*22)*0.012*t); }, t=>0.034+0.05*Math.sin(t*Math.PI)*(1.0-t*0.22));
+        for(let k=0;k<(LOW?1:2);k++){ const t=rand(); const q=o2.clone().lerp(end,t); spawn(q.x,q.y,q.z,dvec.x*4+rr(-0.4,0.4),dvec.y*4+rr(0.4,1.6),dvec.z*4+rr(-0.4,0.4),rr(0.025,0.05),rr(0.1,0.22),1,rr(0.6,0.95),0.2,2,-0.25,1); }
+      }
+    } else {
+      const tube=p.jetTubes[r]; tube.mesh.visible=true; if(tube.mesh.material.uniforms.uFire) tube.mesh.material.uniforms.uFire.value=0;
+      tube.mesh.material.uniforms.uLen.value=len;
+      const sag=len*0.02; const ctrl=o2.clone().lerp(end,0.5); const r0=n===1?0.035:0.02, r1=n===1?0.1:0.07;
+      tube.update((t,out)=>{ bez(o2,ctrl,end,t,out); out.y-=Math.sin(t*Math.PI)*sag; out.addScaledVector(camUp,Math.sin(t*20-timeU.value*35)*0.012*t); }, t=>lerp(r0,r1,t));
+      const pr=0.75, pg=0.95, pb=1;
+      for(let k=0;k<(n===1?PERF.jet:Math.ceil(PERF.jet/2));k++){ const t=rand(); const q=o2.clone().lerp(end,t); spawn(q.x,q.y,q.z,dvec.x*12+rr(-0.6,0.6),dvec.y*12+rr(-0.6,0.6),dvec.z*12+rr(-0.6,0.6),rr(0.03,0.07),rr(0.08,0.2),pr,pg,pb,0,0.4,0); }
+      if(reached){ const dirtAmt=clamp(removed*3,0,1); const cr=lerp(0.85,0.42,dirtAmt), cg=lerp(0.96,0.33,dirtAmt), cb=lerp(1.0,0.2,dirtAmt);
+        const tdir=new V3().crossVectors(normal,new V3(0,1,0)); if(tdir.lengthSq()<0.01) tdir.set(1,0,0); tdir.normalize(); const bdir=new V3().crossVectors(normal,tdir);
+        const nsp=n===1?PERF.splash:Math.ceil(PERF.splash/2.5);
+        for(let k=0;k<nsp;k++){ const a=rand()*6.28, sp=rr(1.5,4.5); const v=normal.clone().multiplyScalar(rr(1.0,3.5)).addScaledVector(tdir,Math.cos(a)*sp).addScaledVector(bdir,Math.sin(a)*sp).addScaledVector(dvec,-0.5);
+          spawn(end.x+normal.x*0.05,end.y+normal.y*0.05,end.z+normal.z*0.05,v.x,v.y,v.z,rr(0.04,0.1),rr(0.35,0.8),cr,cg,cb,0,1,0.5); }
+        if(rand()<(n===1?0.6:0.3)) spawn(end.x+normal.x*0.2,end.y+normal.y*0.2,end.z+normal.z*0.2,normal.x*0.6+rr(-0.3,0.3),rr(0.2,0.7),normal.z*0.6+rr(-0.3,0.3),rr(0.45,0.9),rr(0.5,0.9),0.92,0.98,1,1,-0.03,1.2);
+      } else for(let k=0;k<2;k++) spawn(end.x,end.y,end.z,dvec.x*8+rr(-1,1),dvec.y*8+rr(-1,1),dvec.z*8+rr(-1,1),rr(0.04,0.08),rr(0.6,1.0),pr,pg,pb,0,1,0.3);
+    }
   }
   if(!anyHit && !isFire){ const a=castHouse(cam.position,camDir,30); if(a&&a.distance>RANGE) showPrompt(p,'⟶ Too far — get closer to the house',0.3); }
   if(!isFire && removedTotal>0.002){ p.streak+=dt; p.streakT=0.6; const lvl=Math.min(10,Math.floor(p.streak/1.5)); if(lvl>p.streakLevel){ p.streakLevel=lvl; SFX.tick(lvl); if(lvl>=2) showPrompt(p,lvl>=10?'🧽 MAX squeaky streak!':'🧽 Squeaky streak ×'+lvl+'!',0.9); } }
@@ -2174,7 +2710,7 @@ function tryInteract(p){ if(!flintWorld.collected && p.cam.position.distanceTo(f
   if(tryCampInteract(p)) return; if(tryPlant(p)) return; if(tryEat(p)) return; }
 function pickupFlint(p){ if(hasFlint||flintWorld.collected) return; hasFlint=true; flintWorld.collected=true; flintWorld.group.visible=false; burst(flintWorld.world,PERF.burst,0.5,[1,0.85,0.4]); SFX.spark(); chime([392,523.25,784],0.12); rumble(p,0.3,0.5,160);
   toast('⚡ Flint and steel!'); const ready=unlockedSpells.includes('fire');
-  for(const q of activePlayers()) showPrompt(q, ready?'🔥 Hold '+btnLabel(q,'draw')+' to strike a spark and grow a fireball':'⚡ Flint and steel — the Fire grimoire is inside the house',4.5); }
+  for(const q of activePlayers()) showPrompt(q, ready?'🔥 Hold '+btnLabel(q,'draw')+' to strike a spark and grow a fireball':'⚡ Flint and steel — the Fire grimoire is right beside it on the beach',4.5); }
 function collectGrimoire(g,p){ g.collected=true; if(!unlockedSpells.includes(g.spell)) unlockedSpells.push(g.spell); burst(g.world,PERF.burst*2,0.6,g.spell==='fire'?[1,0.45,0.1]:g.spell==='time'?[0.3,0.85,1]:[0.85,0.7,1]); SFX.learn();
   for(const q of activePlayers()){ q.spell=g.spell; q.hintLev=false;
     if(g.spell==='fire' && !hasFlint) showPrompt(q,'⚡ You need a spark — find flint and steel on the island',5);
@@ -2187,7 +2723,7 @@ function updateHints(p){ const s=p.hintSprite; let pos=null, icon='', label='';
   if(p.hint===0){ if(p.water>0.3) p.hint=1; else { pos=HINT_SEA; icon='💧'; label='hold '+btnLabel(p,'draw'); } }
   if(p.hint===1){ if(overallClean()>0.015||celebrated) p.hint=2; else if(p.water>0){ pos=HINT_WALL; icon='🌊'; label='hold '+btnLabel(p,'cast'); } }
   if(p.hint>=2 && unlockedSpells.includes('levitate') && !p.hintLev){ const pr=props.find(q=>q.kind==='crate')||props[0]; if(p.spell!=='levitate'){ pos=p.cam.position.clone().addScaledVector(camDir,3).add(new V3(0,0.6,0)); icon='🔄'; label=btnLabel(p,'spell')+' → Levitate'; } else { pos=pr.pos.clone().add(new V3(0,pr.r+0.9,0)); icon='🪶'; label='hold '+btnLabel(p,'cast'); } }
-  if(!doorOpen||!GRIMOIRES[0].collected){ if(doorOpen && p.hint>=2 && !GRIMOIRES[0].collected){ pos=GRIMOIRES[0].world.clone().add(new V3(0,0.7,0)); icon='📖'; label=btnLabel(p,'interact'); } }
+  if(p.hint>=2 && !GRIMOIRES[0].collected){ pos=GRIMOIRES[0].world.clone().add(new V3(0,0.7,0)); icon='📖'; label=btnLabel(p,'interact')+' Fire'; }
   else if(unlockedSpells.includes('fire') && !hasFlint && !flintWorld.collected){ pos=flintWorld.world.clone().add(new V3(0,0.8,0)); icon='⚡'; label='Flint & steel'; }
   else if(unlockedSpells.includes('fire') && hasFlint && p.fire<0.3){ pos=p.cam.position.clone().addScaledVector(camDir,2.4).add(new V3(0,0.4,0)); icon='🔥'; label='hold '+btnLabel(p,'draw')+' spark'; }
   else { const tg=GRIMOIRES.find(g=>g.id==='time'&&!g.collected); if(tg&&p.hint>=2){ pos=tg.world.clone().add(new V3(0,0.7,0)); icon='⏳'; label='Time grimoire'; } }
@@ -2255,7 +2791,7 @@ function update(dt){
   const pads=pollPads();
   clouds.rotation.y+=dt*0.004;
   for(const p of players){ if(!p.active) continue; const inp=gatherInput(p,pads,dt); if(!started){ inp.mx=inp.mz=0; inp.cast=inp.draw=inp.jump=false; inp.look=[0,0]; inp.ev=[]; } updatePlayer(p,inp,dt); }
-  updateProps(dt); updatePalms(dt); updateSaplings(dt); updateCampfire(dt); updateCrab(dt); updateFires(dt);
+  updateProps(dt); updatePalms(dt); updateSaplings(dt); updateCampfire(dt); updateCrab(dt); updateFires(dt); updateToonFire(dt); updateIvy(dt);
   if(!flintWorld.collected){ flintWorld.glint.material.opacity=0.5+0.5*Math.abs(Math.sin(timeU.value*4.2)); flintWorld.glint.scale.setScalar(0.55+0.22*Math.abs(Math.sin(timeU.value*5))); }
   // dirt textures, completions, milestones, secret
   let anyChange=false;
@@ -2344,10 +2880,11 @@ window.__debug={
     buffs:p.buffs?{...p.buffs}:{}, bambooLeft:bambooStalks.filter(q=>!q.dead).length, cutPalms:palmSpots.filter(q=>q.cut||q.dead).length}; },
   cleanAll(){ for(const s of surfaces){ s.finish(); s.dirtyFlag=true; } }, finishCleaning(){ this.cleanAll(); },
   openDoorNow(){ if(!celebrated){ this.cleanAll(); update(1/60); } openDoor(); doorAnim=0.999; update(1/60); },
+  openDoorOnly(){ doorOpen=true; doorAnim=1; if(doorPivot){ doorPivot.rotation.y=1.8; doorPivot.updateMatrixWorld(true); } doorCollider.on=false; if(typeof ivyDoorCollider!=='undefined') ivyDoorCollider.on=false; },
   learn(id='fire'){ const g=GRIMOIRES.find(g=>g.id===id)||GRIMOIRES[0]; collectGrimoire(g,P1); },
   giveFlint(){ pickupFlint(P1); },
   setFire(v,i=0){ players[i].fire=v; players[i].sparked=v>0; },
-  igniteHouse(){ const s=surfaces.find(q=>q.name==='Front wall')||surfaces[0]; igniteSurf(s,null,surfaceCenter(s),1); },
+  igniteHouse(){ for(const name of ['Front wall','Left wall','Right wall','Back wall','Front door']){ const s=surfaces.find(q=>q.name===name); if(s) igniteSurf(s,null,surfaceCenter(s),1); } },
   ignitePalmAt(x,z){ let best=palmSpots[0], bd=1e9; for(const q of palmSpots){ const d=(q.x-x)**2+(q.z-z)**2; if(d<bd){bd=d;best=q;} } ignitePalm(best,1); return [best.x,best.z,best.H]; },
   burnHouse(){ if(!houseSnapLocked) snapshotHouse(); for(const s of surfaces.filter(q=>/wall|roof|door|deck/i.test(q.name)).slice(0,8)) igniteSurf(s,null,surfaceCenter(s),1); houseIntegrity=0; ruinHouse(); },
   extinguishAll(){ douseAll(true); },
@@ -2357,7 +2894,7 @@ window.__debug={
   grimoire:()=>GRIMOIRES[0].world.toArray(), timeBook:()=>(GRIMOIRES.find(g=>g.id==='time')||GRIMOIRES[0]).world.toArray(), flint:()=>FLINT_POS.toArray(),
   camp:()=>({pos:campfire.pos.toArray(),logs:campfire.logs,lit:campfire.lit,pot:!!campfire.pot,water:+campfire.water.toFixed(2),ings:[...campfire.ings],ready:campfire.ready&&campfire.ready.id}),
   setUpgrade(k,v){ upgrades[k]=v; }, giveLog(x,z){ return addProp('woodlog',x,z); }, addCampLog(){ const pr=addProp('woodlog',campfire.pos.x,campfire.pos.z,0.3); addLogToCamp(pr); },
-  lightCamp, placePot, hitPalmAt(x,z){ const pal=nearestPalm(x,z,8)||palmSpots[0]; hitPalm(pal,{kind:'stone'}); return [pal.x,pal.z,pal.H,pal.hits,pal.fallT,pal.dead]; },
+  lightCamp(){ campfire.logs=Math.max(campfire.logs,campfire.need); return lightCamp(); }, placePot, clearIvy(){ for(const p of ivyPatches){ p.health=0; p.burning=0; } refreshIvyVisuals(); }, ivy:()=>ivyPatches.map(p=>({name:p.name,health:+p.health.toFixed(3),door:!!p.blocksDoor})), hitPalmAt(x,z){ const pal=nearestPalm(x,z,8)||palmSpots[0]; hitPalm(pal,{kind:'stone'}); return [pal.x,pal.z,pal.H,pal.hits,pal.fallT,pal.dead]; },
   fellAt(x,z){ const pal=nearestPalm(x,z,8)||palmSpots[0]; fellPalm(pal); return [pal.x,pal.z]; },
   plantAt(x,z){ const pr=addProp('coconut',x,z); plantCoconut(pr,x,z,P1); return saplings.filter(q=>!q.done).length; },
   growAll(){ for(const s of saplings) if(!s.done) startGrow(s); },
