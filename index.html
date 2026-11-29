@@ -39,7 +39,7 @@
   .noz.on{background:#ffcf3d;color:#5a3a00;text-shadow:none}
   .cross{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;border:3px solid rgba(255,255,255,.9);box-shadow:0 0 0 2px rgba(0,0,0,.25);box-sizing:border-box}
   .cross::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#fff}
-  .cross.dirty{border-color:#ffcf3d} .cross.water{border-color:#5fd8ff} .cross.lev{border-color:#c79bff} .cross.book{border-color:#ffe27a} .cross.fire{border-color:#ff8a3a} .cross.flint{border-color:#c9d0d8} .cross.time{border-color:#6cf0ff} .cross.plant{border-color:#7dff9c} .cross.aim{box-shadow:0 0 0 2px rgba(0,0,0,.25),0 0 10px #ffcf3d}
+  .cross.dirty{border-color:#ffcf3d} .cross.water{border-color:#5fd8ff} .cross.lev{border-color:#c79bff} .cross.book{border-color:#ffe27a} .cross.fire{border-color:#ff8a3a} .cross.flint{border-color:#c9d0d8} .cross.time{border-color:#6cf0ff} .cross.plant{border-color:#7dff9c} .cross.aim{box-shadow:0 0 0 2px rgba(0,0,0,.25),0 0 10px #ffcf3d} .cross.lock{border-color:#ffcf3d;box-shadow:0 0 0 3px rgba(0,0,0,.3),0 0 16px #ffcf3d,0 0 2px #fff}
   .target{position:absolute;left:50%;top:calc(50% + 24px);transform:translateX(-50%);font-size:15px;font-weight:bold;white-space:nowrap}
   .prompt{position:absolute;left:50%;bottom:104px;transform:translateX(-50%);font-size:18px;font-weight:bold;background:rgba(15,45,85,.6);padding:8px 18px;border-radius:999px;opacity:0;transition:opacity .25s;white-space:nowrap;max-width:94%;overflow:hidden;text-overflow:ellipsis}
   body.split .prompt{font-size:15px}
@@ -104,7 +104,7 @@
     <tr><td>Right mouse / E</td><td><b>Wash:</b> hold at the ocean to draw water into a ball. <b>Fire:</b> hold to strike a spark, then grow a fireball (anywhere — it never runs out)</td></tr>
     <tr><td>Left mouse</td><td>Hold to <b>cast</b> — spray water, shoot a fire jet, or levitate</td></tr>
     <tr><td>Scroll / 1 2 3</td><td>Nozzle: Jet · Fan · Wide. <b>R</b> tilts the fan (horizontal / vertical). Time spell: switch Rewind / Fast Forward</td></tr>
-    <tr><td>T</td><td>Toggle <b>auto-aim</b> — the wash jet gently snaps toward nearby dirt</td></tr>
+    <tr><td>T</td><td>Toggle <b>auto-aim</b> — start spraying to lock onto the whole surface and auto-sweep it clean</td></tr>
     <tr><td>Q · F</td><td>Switch spell (Wash / Levitate / Fire / Time) · Read a grimoire, pick up flint, or plant a coconut</td></tr>
     <tr><td>🎮 Controller</td><td>L-stick move · R-stick look · RT cast · LT draw · A jump · L3 sprint · LB/RB nozzle or Time mode · B tilt fan · Back / Minus auto-aim · Y spell · X interact</td></tr>
     <tr><td>🎮 Co-op</td><td>Press <b>Start / +</b> on a second controller for split-screen (again to leave)</td></tr>
@@ -1447,6 +1447,109 @@ function doTime(p,tgt){
 }
 
 
+// ---------- auto-aim lock-on (whole surface sweep) ----------
+const _uvA=new THREE.Vector2(), _uvB=new THREE.Vector2(), _uvC=new THREE.Vector2();
+const _lpA=new V3(), _lpB=new V3(), _lpC=new V3(), _lockBox=new THREE.Box3(), _lockC=new V3(), _lockS=new V3();
+function uvToWorld(mesh,uv,out,nrm){
+  const g=mesh.geometry; if(!g||!g.attributes.position||!g.attributes.uv) return null;
+  const pos=g.attributes.position, uvs=g.attributes.uv, idx=g.index;
+  mesh.updateMatrixWorld();
+  const tris=idx?idx.count/3:pos.count/3;
+  for(let t=0;t<tris;t++){
+    const i0=idx?idx.getX(t*3):t*3, i1=idx?idx.getX(t*3+1):t*3+1, i2=idx?idx.getX(t*3+2):t*3+2;
+    _uvA.fromBufferAttribute(uvs,i0); _uvB.fromBufferAttribute(uvs,i1); _uvC.fromBufferAttribute(uvs,i2);
+    const v0x=_uvB.x-_uvA.x, v0y=_uvB.y-_uvA.y, v1x=_uvC.x-_uvA.x, v1y=_uvC.y-_uvA.y, v2x=uv.x-_uvA.x, v2y=uv.y-_uvA.y;
+    const den=v0x*v1y-v1x*v0y; if(Math.abs(den)<1e-12) continue;
+    const u=(v2x*v1y-v1x*v2y)/den, v=(v0x*v2y-v2x*v0y)/den, w=1-u-v;
+    if(u>=-0.02&&v>=-0.02&&w>=-0.02){
+      _lpA.fromBufferAttribute(pos,i0); _lpB.fromBufferAttribute(pos,i1); _lpC.fromBufferAttribute(pos,i2);
+      out.set(0,0,0).addScaledVector(_lpA,w).addScaledVector(_lpB,u).addScaledVector(_lpC,v);
+      mesh.localToWorld(out);
+      if(nrm){ nrm.subVectors(_lpB,_lpA).cross(_t.copy(_lpC).sub(_lpA)); nrm.transformDirection(mesh.matrixWorld); if(nrm.lengthSq()>1e-8) nrm.normalize(); else nrm.set(0,1,0); }
+      return out;
+    }
+  }
+  return null;
+}
+function ensureLockLine(p){
+  if(p.lockLine) return p.lockLine;
+  const m=new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({color:0xffcf3d,transparent:true,opacity:0.95,depthTest:true}));
+  m.frustumCulled=false; m.renderOrder=9; m.visible=false; scene.add(m); p.lockLine=m; return m;
+}
+function showLockOutline(p,surf){
+  const line=ensureLockLine(p);
+  if(line.userData.surf!==surf){
+    if(line.geometry&&line.geometry.dispose) line.geometry.dispose();
+    line.geometry=new THREE.EdgesGeometry(surf.mesh.geometry, 25);
+    line.userData.surf=surf;
+  }
+  line.matrixAutoUpdate=false; surf.mesh.updateMatrixWorld(); line.matrix.copy(surf.mesh.matrixWorld); line.visible=true;
+}
+function hideLockOutline(p){ if(p.lockLine){ p.lockLine.visible=false; p.lockLine.userData.surf=null; } }
+function beginAimLock(p,surf,uv){
+  const c=surf.cells&&surf.cells[0];
+  const ww=c?c.ww:1, wh=c?c.wh:1;
+  const sx=Math.max(2, Math.floor((0.18/ww)*surf.w*0.75)||2);
+  const sy=Math.max(2, Math.floor((0.18/wh)*surf.h*0.75)||2);
+  const x=clamp((uv?Math.floor(uv.x*surf.w/sx)*sx:0)|0,0,surf.w-1);
+  const y=clamp((uv?Math.floor(uv.y*surf.h/sy)*sy:0)|0,0,surf.h-1);
+  p.aimLock={surf,x,y,sx,sy,startX:x,startY:y,pass:0};
+  showLockOutline(p,surf);
+  showPrompt(p,'🔒 Locked on '+surf.name,0.9);
+}
+function endAimLock(p,finished){
+  const L=p.aimLock; if(!L) return;
+  if(finished){ const s=L.surf; const c=typeof surfaceCenter==='function'?surfaceCenter(s):s.mesh.getWorldPosition(new V3());
+    burst(c,PERF.burst,0.7,[1,0.95,0.55]); if(window.SFX&&SFX.pop) SFX.pop(); chime([988,1318.5],0.1);
+    showPrompt(p,'✨ '+s.name+' sparkling clean!',1.3); }
+  hideLockOutline(p); p.aimLock=null;
+}
+function stillAimedAtLock(p){
+  const L=p.aimLock; if(!L||!L.surf||!L.surf.mesh) return false;
+  const mesh=L.surf.mesh; if(typeof isShown==='function'&&!isShown(mesh)) return false;
+  mesh.updateMatrixWorld(); _lockBox.setFromObject(mesh); _lockBox.getCenter(_lockC); _lockBox.getSize(_lockS);
+  const rad=Math.max(_lockS.length()*0.5,0.8);
+  const dist=p.cam.position.distanceTo(_lockC);
+  if(dist>RANGE+4) return false;
+  const to=_t.copy(_lockC).sub(p.cam.position); const dlen=to.length()||1; to.multiplyScalar(1/dlen);
+  const ang=Math.acos(clamp(camDir.dot(to),-1,1));
+  return ang<=Math.atan((rad+2.4)/dlen)+0.3;
+}
+function nextLockTargets(p,count){
+  const L=p.aimLock, s=L.surf, pts=[];
+  const w=s.w, h=s.h, sx=L.sx, sy=L.sy;
+  let x=L.x, y=L.y, guard=0, max=(Math.ceil(w/sx)+2)*(Math.ceil(h/sy)+2);
+  const pass0=L.pass||0;
+  const wrap=()=>{ x+=sx; if(x>=w){ x=x%sx; y+=sy; } if(y>=h){ y=y%sy; L.pass=(L.pass||0)+1; } };
+  while(pts.length<count && guard++<max){
+    const i=y*w+Math.min(x,w-1);
+    if(s.wt[i]>0 && s.d[i]>CLEAN_T){
+      const uv=new THREE.Vector2((Math.min(x,w-1)+0.5)/w,(y+0.5)/h);
+      const world=new V3(), nrm=new V3(0,1,0);
+      if(!uvToWorld(s.mesh,uv,world,nrm)){ if(typeof surfaceCenter==='function') world.copy(surfaceCenter(s)); else s.mesh.getWorldPosition(world); }
+      pts.push({uv,world,normal:nrm,surf:s});
+    }
+    wrap();
+    if((L.pass||0)>pass0 && pts.length===0) break;
+    if(x===L.startX && y===L.startY && pts.length===0 && guard>4) break;
+  }
+  L.x=x; L.y=y;
+  return pts;
+}
+function updateAimLock(p,inp){
+  if(!(p.autoAim&&p.spell==='wash')){ if(p.aimLock) endAimLock(p,false); return; }
+  if(!p.shooting){ if(p.aimLock) endAimLock(p,false); return; }
+  if(!p.aimLock){
+    const hit=castHouse(p.cam.position,camDir,RANGE);
+    if(hit&&hit.object.userData.surf&&isShown(hit.object)){ const s=hit.object.userData.surf; if(!s.done&&s.progress()<SURFACE_DONE) beginAimLock(p,s,hit.uv); }
+    return;
+  }
+  const s=p.aimLock.surf;
+  if(s.done||s.progress()>=SURFACE_DONE) endAimLock(p,true);
+  else if(!stillAimedAtLock(p)) endAimLock(p,false);
+  else showLockOutline(p,s);
+}
+
 // ======================= GAME =======================
 const DEBUG=new URLSearchParams(location.search).has('debug');
 const $=id=>document.getElementById(id);
@@ -1497,7 +1600,7 @@ function makePlayer(i){
     pos:new V3(5+i*1.6,0,49),vel:new V3(),yaw:0,pitch:-0.02,grounded:true,bob:0,water:0,fire:0,nozzle:0,nozRot:0,autoAim:false,mana:1,timeMode:0,timeLock:false,buffs:{},spell:'wash',ballPos:new V3(),ballR:0,ballInit:false,
     drawing:false,shooting:false,recoil:0,drawLean:0,shake:0,sprayHits:[],tip:new V3(),wandPos:new V3(),wandQuat:new THREE.Quaternion(),
     lev:{prop:null,dist:4,charge:0,cand:null},padIndex:null,padStyle:'x',active:i===0,promptT:0,dbg:{draw:false,shoot:false},
-    hint:0,hintLev:false,hintSprite:null,streak:0,streakT:0,streakLevel:0,outT:0,sparkT:0,sparking:false,sparked:false,onRoof:false};
+    hint:0,hintLev:false,hintSprite:null,streak:0,streakT:0,streakLevel:0,outT:0,sparkT:0,sparking:false,sparked:false,onRoof:false,aimLock:null};
   p.el.pl.textContent='P'+(i+1); p.el.pl.style.background=i===0?'#4f6fe0':'#ff8a3d'; if(i===1){ p.el.pl.style.left='auto'; p.el.pl.style.right='16px'; }
   p.drawCurve=drawCurves[i];
   // hint arrow (only this player sees it)
@@ -1694,11 +1797,6 @@ function updatePlayer(p,inp,dt){
   cam.position.set(p.pos.x,p.pos.y+1.65+bobY,p.pos.z);
   cam.rotation.set(p.pitch+(Math.random()-0.5)*sh,p.yaw+(Math.random()-0.5)*sh,0); cam.updateMatrixWorld();
   cam.getWorldDirection(camDir); camUp.set(0,1,0).applyQuaternion(cam.quaternion);
-  if(p.autoAim&&p.spell==='wash'){ const hit=findDirtAim(cam.position,camDir,RANGE);
-    if(hit){ const want=_t.copy(hit.point).sub(cam.position).normalize(); const k=p.shooting?5:2.2; camDir.lerp(want,1-Math.exp(-dt*k)).normalize();
-      const yaw=Math.atan2(-camDir.x,-camDir.z), pit=Math.asin(clamp(camDir.y,-0.99,0.99)), lk=p.shooting?0.22:0.1;
-      let dy=yaw-p.yaw; while(dy>Math.PI)dy-=Math.PI*2; while(dy<-Math.PI)dy+=Math.PI*2; p.yaw+=dy*lk; p.pitch+=(pit-p.pitch)*lk;
-      cam.rotation.set(p.pitch,p.yaw,0); cam.updateMatrixWorld(); cam.getWorldDirection(camDir); camUp.set(0,1,0).applyQuaternion(cam.quaternion); } }
   // avatar
   p.avatar.position.copy(p.pos); p.avatar.position.y+=Math.abs(Math.sin(p.bob*2))*0.06*Math.min(1,hs/4); p.avatar.rotation.y=p.yaw;
   // events
@@ -1765,10 +1863,13 @@ function updatePlayer(p,inp,dt){
     const want=inp.cast&&!p.drawing; p.shooting=want&&p.water>0;
     if(want&&p.water<=0){ if(p.outT<=0){ SFX.sputter(); p.outT=1.2; p.el.water.classList.add('empty'); setTimeout(()=>p.el.water.classList.remove('empty'),900); } showPrompt(p,'😮 Out of water! Hold '+btnLabel(p,'draw')+' at the sea',0.3); }
     p.outT-=dt;
+    updateAimLock(p,inp);
     const aim=castHouse(cam.position,camDir,30);
-    if(aim&&aim.object.userData.surf){ const s=aim.object.userData.surf; const far=aim.distance>RANGE; targetTxt=s.done?('✔ '+s.name):(far?'⟶ too far':(s.name+' · '+Math.floor(s.progress()*100)+'%')); crossCls=s.done?'':(far?'far':'dirty'); }
+    if(p.aimLock){ const s=p.aimLock.surf; targetTxt='🔒 '+s.name+' · '+Math.floor(s.progress()*100)+'%'; crossCls='lock'; }
+    else if(aim&&aim.object.userData.surf){ const s=aim.object.userData.surf; const far=aim.distance>RANGE; targetTxt=s.done?('✔ '+s.name):(far?'⟶ too far':(s.name+' · '+Math.floor(s.progress()*100)+'%')); crossCls=s.done?'':(far?'far':'dirty'); }
     else { const g=marchGround(cam.position,camDir,22); if(g&&g.water) crossCls='water'; }
     if(p.shooting) spray(p,noz,dt); else { p.recoil=Math.max(0,p.recoil-dt*6); p.sprayHits.length=0; }
+    if(p.aimLock){ const s=p.aimLock.surf; if(s.done||s.progress()>=SURFACE_DONE) endAimLock(p,true); else if(!stillAimedAtLock(p)) endAimLock(p,false); else showLockOutline(p,s); }
   } else if(p.spell==='levitate') levitate(p,inp,dt,o=>{crossCls=o.c; targetTxt=o.t;});
   else if(p.spell==='time'){
     if(!unlockedSpells.includes('time')){ if(inp.cast) showPrompt(p,'🔒 Find the Time grimoire out on the island',0.3); }
@@ -1992,18 +2093,23 @@ function spray(p,noz,dt,mode='water'){
   const n=noz.rays; const origin=p.ballPos; let removedTotal=0; let anyHit=false;
   for(let r=0;r<n;r++){
     const ang=n===1?0:lerp(-noz.spread,noz.spread,r/(n-1));
-    const axis=p.nozRot?_r.crossVectors(camDir,camUp).normalize():camUp; const dir=camDir.clone().applyAxisAngle(axis,ang).normalize();
-    let end=null, hitDist=RANGE, hitObj=null, normal=null, removed=0;
-    const hh=castHouse(cam.position,dir,RANGE); const gh=marchGround(cam.position,dir,RANGE);
-    if(hh && (!gh || hh.distance<gh.dist)){ end=hh.point.clone(); hitDist=hh.distance; hitObj=hh.object; normal=hh.face?hh.face.normal.clone().transformDirection(hh.object.matrixWorld):new V3(0,1,0); }
-    else if(gh){ end=gh.point; hitDist=gh.dist; normal=new V3(0,1,0); }
+    const axis=p.nozRot?_r.crossVectors(camDir,camUp).normalize():camUp;
+    let dir=camDir.clone().applyAxisAngle(axis,ang).normalize();
+    let end=null, hitDist=RANGE, hitObj=null, normal=null, removed=0, hh=null, lockT=null;
+    if(!isFire&&p.aimLock){ if(!p._lockTs||r===0) p._lockTs=nextLockTargets(p,n); lockT=p._lockTs[r]||p._lockTs[0];
+      if(lockT){ dir=lockT.world.clone().sub(cam.position); hitDist=dir.length(); if(hitDist>0.001) dir.multiplyScalar(1/hitDist); else dir.copy(camDir);
+        end=lockT.world.clone(); hitObj=lockT.surf.mesh; normal=lockT.normal.clone(); hh={uv:lockT.uv,point:end,object:hitObj,distance:hitDist,face:{normal:lockT.normal}}; } }
+    if(!lockT){ hh=castHouse(cam.position,dir,RANGE); const gh=marchGround(cam.position,dir,RANGE);
+      if(hh && (!gh || hh.distance<gh.dist)){ end=hh.point.clone(); hitDist=hh.distance; hitObj=hh.object; normal=hh.face?hh.face.normal.clone().transformDirection(hh.object.matrixWorld):new V3(0,1,0); }
+      else if(gh){ end=gh.point; hitDist=gh.dist; normal=new V3(0,1,0); } }
     if(hitObj && hitObj.userData.surf){ const s=hitObj.userData.surf; anyHit=true;
-      const amt=noz.str*dt*clamp(1.3-hitDist/RANGE,0.35,1)*(isFire?1:sprayMul(p));
+      const amt=noz.str*dt*(lockT?1.2:clamp(1.3-hitDist/RANGE,0.35,1))*(isFire?1:sprayMul(p));
       if(isFire){ igniteSurf(s,hh.uv,end,dt*2.4); }
       else {
+        const rad=noz.radius*(lockT?1.15:1);
         const prev=p.sprayHits[r];
-        if(prev && prev.surf===s && prev.uv.distanceTo(hh.uv)<0.25){ const steps=Math.max(1,Math.min(8,Math.ceil(prev.uv.distanceTo(hh.uv)*Math.max(s.w,s.h)/6))); for(let k=1;k<=steps;k++){ removed+=s.paint(prev.uv.clone().lerp(hh.uv,k/steps),noz.radius,amt/steps); } }
-        else removed+=s.paint(hh.uv,noz.radius,amt);
+        if(!lockT && prev && prev.surf===s && prev.uv.distanceTo(hh.uv)<0.25){ const steps=Math.max(1,Math.min(8,Math.ceil(prev.uv.distanceTo(hh.uv)*Math.max(s.w,s.h)/6))); for(let k=1;k<=steps;k++){ removed+=s.paint(prev.uv.clone().lerp(hh.uv,k/steps),rad,amt/steps); } }
+        else removed+=s.paint(hh.uv,rad,amt);
         p.sprayHits[r]={surf:s,uv:hh.uv.clone()};
         // soaking a burning wall puts that whole surface out quickly
         for(let i=fires.length-1;i>=0;i--){ const f=fires[i]; if(f.kind==='surf'&&f.surf===s){ f.heat-=dt*3.2; if(f.heat<=0) extinguish(f); } }
@@ -2180,7 +2286,7 @@ function update(dt){
       if(time){ e.nozBox.style.display='flex'; const labs=['⏪ Rewind','⏩ Fast Fwd']; e.noz.forEach((n,i)=>{ if(i<2){ n.style.display=''; n.textContent=labs[i]; n.classList.toggle('on',i===p.timeMode); n.classList.remove('tilt'); } else n.style.display='none'; }); }
       else if(p.spell==='wash'){ e.nozBox.style.display='flex'; const labs=['Jet','Fan','Wide']; e.noz.forEach((n,i)=>{ n.style.display=''; n.textContent=labs[i]+(i&&p.nozRot?' V':''); n.classList.toggle('on',i===p.nozzle); n.classList.toggle('tilt',!!(i&&p.nozRot&&i===p.nozzle)); }); }
       else e.nozBox.style.display='none';
-      if(e.aim) e.aim.classList.toggle('on',!!p.autoAim);
+      if(e.aim){ e.aim.classList.toggle('on',!!p.autoAim); e.aim.textContent=p.aimLock?('🔒 '+p.aimLock.surf.name):'🎯 Auto-aim on'; }
       const hint=unlockedSpells.length>1?(btnLabel(p,'spell')+' switch spell'):''; if(e.hint.textContent!==hint) e.hint.textContent=hint;
       renderBuffs(p); } }
 }
@@ -2233,7 +2339,7 @@ window.__debug={
     burningPalms:palmSpots.filter(q=>q.burning&&!q.dead).length, deadPalms:palmSpots.filter(q=>q.dead).length,
     surfaces:surfaces.map(s=>[s.name,+s.progress().toFixed(3),+(s.heat||0).toFixed(2)]),palms:window.__palmCount,pos:p.pos.toArray().map(v=>+v.toFixed(2)),yaw:p.yaw,pitch:p.pitch,low:LOW,
     props:props.map(q=>[q.name,q.pos.toArray().map(v=>+v.toFixed(2)),q.holders.size]),
-    upgrades:{...upgrades}, nozzle:p.nozzle, nozRot:p.nozRot, autoAim:!!p.autoAim, mana:p.mana, timeMode:p.timeMode,
+    upgrades:{...upgrades}, nozzle:p.nozzle, nozRot:p.nozRot, autoAim:!!p.autoAim, aimLock:p.aimLock&&p.aimLock.surf.name, aimLockProg:p.aimLock?+p.aimLock.surf.progress().toFixed(4):null, mana:p.mana, timeMode:p.timeMode,
     saplings:saplings.filter(q=>!q.done).length, camp:{logs:campfire.logs,lit:campfire.lit,pot:!!campfire.pot,water:campfire.water,ings:[...campfire.ings],ready:campfire.ready&&campfire.ready.id,grill:campfire.grill&&campfire.grill.kind},
     buffs:p.buffs?{...p.buffs}:{}, bambooLeft:bambooStalks.filter(q=>!q.dead).length, cutPalms:palmSpots.filter(q=>q.cut||q.dead).length}; },
   cleanAll(){ for(const s of surfaces){ s.finish(); s.dirtyFlag=true; } }, finishCleaning(){ this.cleanAll(); },
@@ -2262,6 +2368,10 @@ window.__debug={
   fillPot(){ if(!campfire.pot) placePot(); fillCampPot(1); },
   syncCam(i=0){ const p=players[i]; p.cam.position.set(p.pos.x,p.pos.y+1.65,p.pos.z); p.cam.rotation.set(p.pitch,p.yaw,0); p.cam.updateMatrixWorld(); p.cam.getWorldDirection(camDir); camUp.set(0,1,0).applyQuaternion(p.cam.quaternion); },
   doTime(i=0){ this.syncCam(i); const p=players[i]; const t=timeTarget(p,camDir); if(t) doTime(p,t); return t&&t.kind; },
+  snapSurf(name){ const s=surfaces.find(q=>q.name===name); if(!s) return null; this._surfSnaps=this._surfSnaps||{}; this._surfSnaps[name]={d:Array.from(s.d),data:Array.from(s.data),dirtyW:s.dirtyW,done:s.done,shine:s.shine}; return {name:s.name,prog:+s.progress().toFixed(4),done:s.done}; },
+  restoreSurf(name){ const snap=(this._surfSnaps||{})[name], s=surfaces.find(q=>q.name===name); if(!snap||!s) return false; s.d.set(snap.d); s.data.set(snap.data); s.dirtyW=snap.dirtyW; s.done=snap.done; s.shine=snap.shine; s.dirtyFlag=true; s.tex.needsUpdate=true; return true; },
+  surfProg(name){ const s=surfaces.find(q=>q.name===name); return s?+s.progress().toFixed(4):-1; },
+  surfCenter(name){ const s=surfaces.find(q=>q.name===name); return s?surfaceCenter(s).toArray():null; },
   completeN(n=1){ let c=0; for(const s of surfaces){ if(!s.done){ completeSurface(s); if(++c>=n) break; } } return c; },
   waterMax:(i=0)=>waterMax(players[i]), sprayMul:(i=0)=>sprayMul(players[i]),
   hitWood, startGrill, tryEat, tryCampInteract, addProp, campfire, palmList:()=>palmSpots, saplingList:()=>saplings
